@@ -1,0 +1,187 @@
+const std = @import("std");
+const Io = std.Io;
+const log = std.log.scoped(.server);
+
+const LISTEN_ADDR = "127.0.0.1";
+const LISTEN_PORT = 8080;
+
+/// Folder to serve, relative to the process's current working directory.
+/// Everything under here (including subfolders) is served as-is.
+const ROOT_DIR = "public";
+
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
+    const gpa = init.gpa;
+
+    // Fail fast with a clear message if the root directory is missing.
+    {
+        var root = Io.Dir.cwd().openDir(io, ROOT_DIR, .{}) catch |err| {
+            log.err("could not open root directory \"{s}\": {t}", .{ ROOT_DIR, err });
+            return err;
+        };
+        root.close(io);
+    }
+
+    const addr = try Io.net.IpAddress.parseIp4(LISTEN_ADDR, LISTEN_PORT);
+    var server = try addr.listen(io, .{ .reuse_address = true });
+    defer server.deinit(io);
+
+    log.info("Serving \"{s}\" on http://{s}:{d}", .{ ROOT_DIR, LISTEN_ADDR, LISTEN_PORT });
+
+    // Each connection is handled as its own async task so multiple
+    // clients can be served concurrently.
+    var group: Io.Group = .init;
+    defer group.cancel(io);
+
+    while (true) {
+        const stream = server.accept(io) catch |err| {
+            log.err("accept() failed: {t}", .{err});
+            continue;
+        };
+        group.async(io, handleConnection, .{ io, gpa, stream });
+    }
+}
+
+fn handleConnection(io: Io, gpa: std.mem.Allocator, stream_in: Io.net.Stream) void {
+    var stream = stream_in;
+    defer stream.close(io);
+
+    var read_buffer: [4096]u8 = undefined;
+    var write_buffer: [4096]u8 = undefined;
+    var reader = stream.reader(io, &read_buffer);
+    var writer = stream.writer(io, &write_buffer);
+
+    var http_server = std.http.Server.init(&reader.interface, &writer.interface);
+
+    // Keep-alive loop: serve requests on this connection until the
+    // client disconnects or asks us to close it.
+    while (true) {
+        var req = http_server.receiveHead() catch |err| switch (err) {
+            error.HttpConnectionClosing => return,
+            else => return,
+        };
+
+        serveFile(io, gpa, &req) catch |err| {
+            log.err("failed to serve \"{s}\": {t}", .{ req.head.target, err });
+            req.respond("500 Internal Server Error", .{ .status = .internal_server_error }) catch return;
+        };
+
+        if (!req.head.keep_alive) return;
+    }
+}
+
+fn serveFile(io: Io, gpa: std.mem.Allocator, req: *std.http.Server.Request) !void {
+    // Arena so every temporary allocation for this one request (decoded
+    // path, joined paths, file contents) gets freed together at the end.
+    var arena_state = std.heap.ArenaAllocator.init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    if (req.head.method != .GET and req.head.method != .HEAD) {
+        try req.respond("405 Method Not Allowed", .{
+            .status = .method_not_allowed,
+            .extra_headers = &.{.{ .name = "allow", .value = "GET, HEAD" }},
+        });
+        return;
+    }
+
+    const rel_path = sanitizePath(arena, req.head.target) catch {
+        try req.respond("400 Bad Request", .{ .status = .bad_request });
+        return;
+    };
+
+    var root = try Io.Dir.cwd().openDir(io, ROOT_DIR, .{});
+    defer root.close(io);
+
+    const contents = readRequestedFile(io, arena, root, rel_path) catch |err| switch (err) {
+        error.FileNotFound, error.IsDir => {
+            try req.respond("404 Not Found", .{ .status = .not_found });
+            return;
+        },
+        error.AccessDenied => {
+            try req.respond("403 Forbidden", .{ .status = .forbidden });
+            return;
+        },
+        else => return err,
+    };
+
+    try req.respond(contents, .{
+        .status = .ok,
+        .extra_headers = &.{.{ .name = "content-type", .value = contentTypeFor(rel_path) }},
+    });
+}
+
+/// Reads `rel_path` under `root`. If it turns out to be a directory,
+/// falls back to `rel_path/index.html`.
+fn readRequestedFile(io: Io, arena: std.mem.Allocator, root: Io.Dir, rel_path: []const u8) ![]u8 {
+    return root.readFileAlloc(io, rel_path, arena, .unlimited) catch |err| switch (err) {
+        error.IsDir => {
+            const index_path = try std.fs.path.join(arena, &.{ rel_path, "index.html" });
+            return root.readFileAlloc(io, index_path, arena, .unlimited);
+        },
+        else => return err,
+    };
+}
+
+/// Turns a raw request target ("/foo/bar%20baz.html?x=1") into a safe,
+/// relative filesystem path ("foo/bar baz.html"). Rejects ".." segments
+/// so requests can't escape ROOT_DIR.
+fn sanitizePath(allocator: std.mem.Allocator, target: []const u8) ![]const u8 {
+    var path = target;
+    if (std.mem.indexOfScalar(u8, path, '?')) |i| path = path[0..i];
+    if (std.mem.indexOfScalar(u8, path, '#')) |i| path = path[0..i];
+
+    const decoded = try percentDecode(allocator, path);
+
+    var rel = decoded;
+    while (rel.len > 0 and rel[0] == '/') rel = rel[1..];
+    if (rel.len == 0) return "index.html";
+
+    var it = std.mem.splitScalar(u8, rel, '/');
+    while (it.next()) |part| {
+        if (std.mem.eql(u8, part, "..")) return error.InvalidPath;
+    }
+
+    return rel;
+}
+
+fn percentDecode(allocator: std.mem.Allocator, input: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(allocator);
+
+    var i: usize = 0;
+    while (i < input.len) : (i += 1) {
+        const c = input[i];
+        if (c == '%' and i + 2 < input.len) {
+            const byte = std.fmt.parseInt(u8, input[i + 1 .. i + 3], 16) catch {
+                try out.append(allocator, c);
+                continue;
+            };
+            try out.append(allocator, byte);
+            i += 2;
+        } else if (c == '+') {
+            try out.append(allocator, ' ');
+        } else {
+            try out.append(allocator, c);
+        }
+    }
+
+    return out.toOwnedSlice(allocator);
+}
+
+fn contentTypeFor(path: []const u8) []const u8 {
+    const ext = std.fs.path.extension(path);
+    if (std.mem.eql(u8, ext, ".html") or std.mem.eql(u8, ext, ".htm")) return "text/html; charset=utf-8";
+    if (std.mem.eql(u8, ext, ".css")) return "text/css; charset=utf-8";
+    if (std.mem.eql(u8, ext, ".js") or std.mem.eql(u8, ext, ".mjs")) return "text/javascript; charset=utf-8";
+    if (std.mem.eql(u8, ext, ".json")) return "application/json; charset=utf-8";
+    if (std.mem.eql(u8, ext, ".png")) return "image/png";
+    if (std.mem.eql(u8, ext, ".jpg") or std.mem.eql(u8, ext, ".jpeg")) return "image/jpeg";
+    if (std.mem.eql(u8, ext, ".gif")) return "image/gif";
+    if (std.mem.eql(u8, ext, ".svg")) return "image/svg+xml";
+    if (std.mem.eql(u8, ext, ".ico")) return "image/x-icon";
+    if (std.mem.eql(u8, ext, ".txt")) return "text/plain; charset=utf-8";
+    if (std.mem.eql(u8, ext, ".wasm")) return "application/wasm";
+    if (std.mem.eql(u8, ext, ".pdf")) return "application/pdf";
+    return "application/octet-stream";
+}
