@@ -479,13 +479,13 @@ class App {
 			case 'SAVE':
 				this.model.set_view(this.gui.get_view());
 				this.busy = true;
-				backend_save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
+				this.backend_save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
 				this.busy = false;
 				break;
 
 			case 'OPEN':
 				this.busy = true;
-				backend_open_file();
+				this.backend_open_file();
 				this.busy = false;
 				break;
 
@@ -511,8 +511,36 @@ class App {
 		}
 	}
 
+	async backend_open_file()
+	{
+		try {
+        const res = await fetch('/api/pick-file');
+
+        if (res.status === 204) {
+          console.log('No file selected.');
+          return;
+        }
+        if (!res.ok) {
+          console.log(`Error: ${res.status} ${res.statusText}`);
+          return;
+        }
+
+        const encodedName = res.headers.get('x-file-name') || '';
+        const filename = decodeURIComponent(encodedName);
+        const text = await res.text(); // use res.arrayBuffer() instead for binary files
+
+		this.load_model(text)
+
+      } catch (err) {
+        console.log(`Request failed: ${err}`);
+      } finally {
+        console.log(`Done`);
+      }
+	}
+
 	backend_genereate_code()
 	{
+		//TODO
 	}
 
 	
@@ -1190,37 +1218,27 @@ class App {
 
 window.addEventListener('DOMContentLoaded', event => {window.app = new App(state_machine)});
 
+function backend_pagehide(data_str, changed)
+{
+	//TODO
+}
+
+function backend_pageshow()
+{
+	//TODO
+}
+
+
 addEventListener("visibilitychange", (event) => {
 	if (document.hidden)
 	{
-		eel.pagehide(window.app.model.get_data_string(), window.app.changed());
+		backend_pagehide(window.app.model.get_data_string(), window.app.changed());
 	}
 	else
 	{
-		eel.pageshow();
+		backend_pageshow();
 	}
 });
-
-eel.expose(load_json); // Expose this function to Python
-function load_json(data, filename, filepath) {
-	//console.log(data)
-	window.app.load_model(data, filename, filepath);
-}
-
-eel.expose(set_changed); // Expose this function to Python
-function set_changed() {
-	//console.log(data)
-	window.app.model.set_changed();
-	//console.log(`Changed: ${window.app.changed()}`)
-}
-
-eel.expose(send_event);
-function send_event(event, data)
-{
-	window.app.dispatch(event, data);
-}
-
-let link_time = 1000;
 
 // Let's show a confirmation dialog when the user tries to close the GUI.
 // Well, shit. This won't work if there are unsaved changes, the computer goes
@@ -1233,24 +1251,5 @@ window.addEventListener('beforeunload', function (e) {
 	{
 		e.preventDefault();
 	}
-	eel.closing();
+	backend_closing();
 });
-
-eel.expose(link_up);
-function link_up(time)
-{
-	link_time = time;
-}
-
-function timer_callback()
-{
-	link_time -= 300;
-
-	if (link_time < 0)
-	{
-		console.log('close');
-		window.close();
-	}
-}
-
-window.setInterval(timer_callback, 500);
