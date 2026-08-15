@@ -120,18 +120,19 @@ class App {
 		this.state = this.idle_state;
 	}
 
-	load_model(data, fname, fpath)
+	load_model(data)
 	{
 		this.gui.clear();
 
-		this.model = new Model(JSON.parse(data));
+		const backend_data = JSON.parse(data);
+		this.model = new Model(backend_data.drawing);
 		this.model.states().map(s => this.render_state(s), this);
 		this.model.transitions().map(t => this.render_transiton(t), this);
 
 		this.gui.set_view(this.model.get_view());
 
-		this.file_name = fname;
-		this.filepath = fpath;
+		this.filepath = backend_data.path;
+		this.file_name = backend_data.fname;
 		this.title.textContent = this.file_name;
 		document.title = this.file_name;
 		
@@ -538,9 +539,24 @@ class App {
       }
 	}
 
-	backend_genereate_code()
+	async backend_genereate_code()
 	{
-		//TODO
+		const o = {
+			data: this.model,
+			path: this.filepath
+		};
+
+		const res = await fetch('/api/codegen', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(o),
+		});
+
+		if (!res.ok) {
+			const msg = await res.text();
+			throw new Error(`codegen failed: ${res.status} ${msg}`);
+		}
+		return await res.text(); // the generated source
 	}
 
 	

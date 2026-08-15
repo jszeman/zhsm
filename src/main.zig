@@ -5,6 +5,7 @@ const log = std.log.scoped(.server);
 
 const ui = @import("ui.zig");
 const project = @import("project.zig");
+const codegen = @import("codegen.zig");
 
 const LISTEN_ADDR = "0.0.0.0";
 const LISTEN_PORT = 8080;
@@ -12,6 +13,8 @@ const LISTEN_PORT = 8080;
 /// Folder to serve, relative to the process's current working directory.
 /// Everything under here (including subfolders) is served as-is.
 const ROOT_DIR = "public";
+
+const MAX_CODEGEN_BODY_SIZE = 10 * 1024 * 1024; // 10 MiB
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
@@ -72,6 +75,8 @@ fn handleConnection(io: Io, gpa: std.mem.Allocator, stream_in: Io.net.Stream) vo
 
         const result = if (std.mem.eql(u8, target_path, "/api/pick-file"))
             handlePickFile(io, gpa, &req)
+        else if (std.mem.eql(u8, target_path, "/api/codegen"))
+            handleCodegen(io, gpa, &req)
         else
             serveFile(io, gpa, &req);
 
@@ -82,6 +87,62 @@ fn handleConnection(io: Io, gpa: std.mem.Allocator, stream_in: Io.net.Stream) vo
 
         if (!req.head.keep_alive) return;
     }
+}
+
+/// POST /api/codegen - accepts a JSON design document in the request body
+/// (e.g. `fetch('/api/codegen', { method: 'POST', body: JSON.stringify(design) })`
+/// from the frontend), generates source code from it, and returns the
+/// generated code as the response body.
+fn handleCodegen(io: std.Io, gpa: std.mem.Allocator, req: *std.http.Server.Request) !void {
+    var arena_state = std.heap.ArenaAllocator.init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    if (req.head.method != .POST) {
+        try req.respond("405 Method Not Allowed", .{
+            .status = .method_not_allowed,
+            .extra_headers = &.{.{ .name = "allow", .value = "POST" }},
+        });
+        return;
+    }
+
+    // Buffer for the HTTP body-framing machinery (chunked/content-length
+    // bookkeeping) - not a size cap on the body itself, that's enforced
+    // below via the `.limited(...)` passed to allocRemaining.
+    var body_framing_buf: [4096]u8 = undefined;
+    const body_reader = req.readerExpectContinue(&body_framing_buf) catch |err| {
+        log.err("failed to prepare request body reader: {t}", .{err});
+        try req.respond("400 Bad Request", .{ .status = .bad_request });
+        return;
+    };
+
+    const raw_body = body_reader.allocRemaining(arena, .limited(MAX_CODEGEN_BODY_SIZE)) catch |err| switch (err) {
+        error.StreamTooLong => {
+            try req.respond("413 Payload Too Large", .{ .status = .payload_too_large });
+            return;
+        },
+        else => return err,
+    };
+
+    var parsed = std.json.parseFromSlice(std.json.Value, arena, raw_body, .{}) catch |err| {
+        log.err("invalid JSON in /api/codegen body: {t}", .{err});
+        try req.respond("400 Bad Request: invalid JSON", .{ .status = .bad_request });
+        return;
+    };
+    defer parsed.deinit();
+
+    const generated = project.generate_code(io, arena, parsed.value) catch |err| {
+        log.err("codegen failed: {t}", .{err});
+        try req.respond("500 Internal Server Error: codegen failed", .{ .status = .internal_server_error });
+        return;
+    };
+
+    std.debug.print("Generated json here: {s}\n", .{generated});
+
+    try req.respond(generated, .{
+        .status = .ok,
+        .extra_headers = &.{.{ .name = "content-type", .value = "text/plain; charset=utf-8" }},
+    });
 }
 
 fn serveFile(io: Io, gpa: std.mem.Allocator, req: *std.http.Server.Request) !void {
