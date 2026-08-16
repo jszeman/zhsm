@@ -5,7 +5,6 @@ const log = std.log.scoped(.server);
 
 const ui = @import("ui.zig");
 const project = @import("project.zig");
-const codegen = @import("codegen.zig");
 
 const LISTEN_ADDR = "0.0.0.0";
 const LISTEN_PORT = 8080;
@@ -137,7 +136,7 @@ fn handleCodegen(io: std.Io, gpa: std.mem.Allocator, req: *std.http.Server.Reque
         return;
     };
 
-    std.debug.print("Generated json here: {s}\n", .{generated});
+    log.info("Generated json here: {s}\n", .{generated});
 
     try req.respond(generated, .{
         .status = .ok,

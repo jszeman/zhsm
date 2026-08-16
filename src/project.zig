@@ -2,6 +2,8 @@ const std = @import("std");
 const Io = std.Io;
 const json = std.json;
 
+const codegen = @import("codegen.zig");
+
 pub const project_error = error{ FileNotFound, DataNotFound };
 
 // Find and read the content of the settings.json file in a .chsm directory
@@ -46,8 +48,6 @@ pub fn generate_code(io: std.Io, allocator: std.mem.Allocator, prj: std.json.Val
     const stem = std.fs.path.stem(source_path);
     const json_fname = try std.fmt.allocPrint(allocator, "{s}.json", .{stem});
     const json_path = try std.fs.path.join(allocator, &.{ dir_path, json_fname });
-
-    std.debug.print("JSON path: {s}\n", .{json_path});
 
     const file = try std.Io.Dir.cwd().createFile(io, json_path, .{});
     defer file.close(io);
