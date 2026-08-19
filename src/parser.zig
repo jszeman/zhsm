@@ -24,7 +24,23 @@ const json = std.json;
 const Value = std.json.Value;
 const Allocator = std.mem.Allocator;
 
-const TokenFormat = enum { ID, PARAM, START, LSQUARE, RSQUARE, NOT };
+// zig fmt: off
+const TokenFormat = enum {
+    ID,
+    PARAM,
+    START,
+    LSQUARE,
+    RSQUARE,
+    NOT,
+    SLASH,
+    SLASH_PLUS,
+    LCURLY,
+    RCURLY,
+    COMMENT,
+    ENTRY,
+    EXIT,
+    INIT};
+// zig fmt: on
 
 const Token = struct {
     format: TokenFormat = .START,
@@ -39,6 +55,18 @@ const Token = struct {
     }
 };
 
+fn handle_keywords(s: []const u8) TokenFormat {
+    if (std.mem.eql(u8, "not", s)) return .NOT;
+
+    if (std.mem.eql(u8, "entry", s)) return .ENTRY;
+
+    if (std.mem.eql(u8, "exit", s)) return .EXIT;
+
+    if (std.mem.eql(u8, "init", s)) return .INIT;
+
+    return .ID;
+}
+
 pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
     var tokens = try std.ArrayList(Token).initCapacity(gpa, txt.len / 2);
 
@@ -50,16 +78,16 @@ pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
     var token: Token = .{};
 
     var i: u32 = 0;
-    loop: for (txt) |c| {
+    loop: while (i <= txt.len) : (i += 1) {
+        const c: u8 = if (i == txt.len) '\n' else txt[i]; // Place a virtual \n at the end, so prongs terminate properly
+        const c_next: ?u8 = if ((i + 1) < txt.len) txt[i + 1] else null;
         sw: switch (token.format) {
             .START => switch (c) {
                 ' ', '\t' => {},
                 '\n' => {
                     row += 1;
                     col = 0;
-                    // Continue from here to prevent increasing col at the end of the loop
-                    i += 1;
-                    continue :loop;
+                    continue :loop; // Continue here to prevent increasing col
                 },
                 'a'...'z', 'A'...'Z', '_' => {
                     token.start(.ID, row, col);
@@ -82,13 +110,39 @@ pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
                     try tokens.append(gpa, token);
                     token.start(.START, row, col);
                 },
+                '{' => {
+                    token.start(.LCURLY, row, col);
+                    token.slice = txt[i .. i + 1];
+                    try tokens.append(gpa, token);
+                    token.start(.START, row, col);
+                },
+                '}' => {
+                    token.start(.RCURLY, row, col);
+                    token.slice = txt[i .. i + 1];
+                    try tokens.append(gpa, token);
+                    token.start(.START, row, col);
+                },
+                '/' => {
+                    if ((c_next != null) and c_next == '/') {
+                        token.start(.COMMENT, row, col);
+                        token_start = i + 2;
+                    } else if ((c_next != null) and c_next == '+') {
+                        token.start(.SLASH_PLUS, row, col);
+                        token_start = i;
+                    } else {
+                        token.start(.SLASH, row, col);
+                        token.slice = txt[i .. i + 1];
+                        try tokens.append(gpa, token);
+                        token.start(.START, row, col);
+                    }
+                },
                 else => {},
             },
             .ID => switch (c) {
                 'a'...'z', 'A'...'Z', '0'...'9', '_' => {},
                 else => {
                     token.slice = txt[token_start..i];
-                    if (std.mem.eql(u8, "not", token.slice)) token.format = .NOT;
+                    token.format = handle_keywords(token.slice);
                     try tokens.append(gpa, token);
                     token.start(.START, row, col);
                     continue :sw .START;
@@ -107,9 +161,27 @@ pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
                 },
                 else => {},
             },
+            .COMMENT => switch (c) {
+                '\n' => {
+                    token.slice = txt[token_start..i];
+                    try tokens.append(gpa, token);
+                    token.start(.START, row, col);
+                    continue :sw .START;
+                },
+                else => {},
+            },
+            .SLASH_PLUS => switch (c) {
+                '+' => {
+                    token.slice = txt[token_start .. i + 1];
+                    try tokens.append(gpa, token);
+                    token.start(.START, row, col);
+                    continue :sw .START;
+                },
+                else => {},
+            },
             else => {},
         }
-        i += 1;
+        //i += 1;
         col += 1;
     }
 
@@ -166,4 +238,56 @@ test "lexer [not]" {
     try expectEqualTokens(.ID, "guard", 0, 12, t.items[3]);
     try expectEqualTokens(.PARAM, "param1, param_func(a[5])", 0, 18, t.items[4]);
     try expectEqualTokens(.RSQUARE, "]", 0, 43, t.items[5]);
+}
+
+test "lexer /" {
+    var t = try lexer(std.testing.allocator, "SIGNAL [not guard()]/ func()");
+    defer t.deinit(std.testing.allocator);
+
+    try expectEqualTokens(.ID, "SIGNAL", 0, 0, t.items[0]);
+    try expectEqualTokens(.LSQUARE, "[", 0, 7, t.items[1]);
+    try expectEqualTokens(.NOT, "not", 0, 8, t.items[2]);
+    try expectEqualTokens(.ID, "guard", 0, 12, t.items[3]);
+    try expectEqualTokens(.PARAM, "", 0, 18, t.items[4]);
+    try expectEqualTokens(.RSQUARE, "]", 0, 19, t.items[5]);
+    try expectEqualTokens(.SLASH, "/", 0, 20, t.items[6]);
+    try expectEqualTokens(.ID, "func", 0, 22, t.items[7]);
+    try expectEqualTokens(.PARAM, "", 0, 27, t.items[8]);
+}
+
+test "lexer comment" {
+    var t = try lexer(std.testing.allocator, "// comment\nSIGNAL/ func() // comment");
+    defer t.deinit(std.testing.allocator);
+
+    try expectEqualTokens(.COMMENT, " comment", 0, 0, t.items[0]);
+    try expectEqualTokens(.ID, "SIGNAL", 1, 0, t.items[1]);
+    try expectEqualTokens(.SLASH, "/", 1, 6, t.items[2]);
+    try expectEqualTokens(.ID, "func", 1, 8, t.items[3]);
+    try expectEqualTokens(.PARAM, "", 1, 13, t.items[4]);
+    try expectEqualTokens(.COMMENT, " comment", 1, 15, t.items[5]);
+}
+
+test "lexer curly" {
+    var t = try lexer(std.testing.allocator, "// comment\nSIGNAL/ {func1() func2()}");
+    defer t.deinit(std.testing.allocator);
+
+    try expectEqualTokens(.COMMENT, " comment", 0, 0, t.items[0]);
+    try expectEqualTokens(.ID, "SIGNAL", 1, 0, t.items[1]);
+    try expectEqualTokens(.SLASH, "/", 1, 6, t.items[2]);
+    try expectEqualTokens(.LCURLY, "{", 1, 8, t.items[3]);
+    try expectEqualTokens(.ID, "func1", 1, 9, t.items[4]);
+    try expectEqualTokens(.PARAM, "", 1, 15, t.items[5]);
+    try expectEqualTokens(.ID, "func2", 1, 17, t.items[6]);
+    try expectEqualTokens(.PARAM, "", 1, 23, t.items[7]);
+    try expectEqualTokens(.RCURLY, "}", 1, 24, t.items[8]);
+}
+
+test "lexer /+" {
+    var t = try lexer(std.testing.allocator, "SIGNAL/+ func1()");
+    defer t.deinit(std.testing.allocator);
+
+    try expectEqualTokens(.ID, "SIGNAL", 0, 0, t.items[0]);
+    try expectEqualTokens(.SLASH_PLUS, "/+", 0, 6, t.items[1]);
+    try expectEqualTokens(.ID, "func1", 0, 9, t.items[2]);
+    try expectEqualTokens(.PARAM, "", 0, 15, t.items[3]);
 }
