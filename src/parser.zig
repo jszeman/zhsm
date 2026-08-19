@@ -25,7 +25,7 @@ const Value = std.json.Value;
 const Allocator = std.mem.Allocator;
 
 // zig fmt: off
-const TokenFormat = enum {
+pub const TokenFormat = enum {
     ID,
     PARAM,
     START,
@@ -42,7 +42,7 @@ const TokenFormat = enum {
     INIT};
 // zig fmt: on
 
-const Token = struct {
+pub const Token = struct {
     format: TokenFormat = .START,
     slice: []const u8 = "",
     row: u32 = 0,
@@ -69,6 +69,7 @@ fn handle_keywords(s: []const u8) TokenFormat {
 
 pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
     var tokens = try std.ArrayList(Token).initCapacity(gpa, txt.len / 2);
+    errdefer tokens.deinit(gpa);
 
     var row: u32 = 0;
     var col: u32 = 0;
@@ -78,8 +79,8 @@ pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
     var token: Token = .{};
 
     var i: u32 = 0;
-    loop: while (i <= txt.len) : (i += 1) {
-        const c: u8 = if (i == txt.len) '\n' else txt[i]; // Place a virtual \n at the end, so prongs terminate properly
+    loop: while (i <= txt.len) : (i += 1) { // Out of bound index limit is by design. We insert a 0 after the last char.
+        const c: u8 = if (i == txt.len) 0 else txt[i]; // Place a virtual 0 at the end, so prongs terminate properly.
         const c_next: ?u8 = if ((i + 1) < txt.len) txt[i + 1] else null;
         sw: switch (token.format) {
             .START => switch (c) {
@@ -159,10 +160,11 @@ pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
                         continue :sw .START;
                     }
                 },
+                0 => return error.UnexpectedEOF,
                 else => {},
             },
             .COMMENT => switch (c) {
-                '\n' => {
+                0, '\n' => {
                     token.slice = txt[token_start..i];
                     try tokens.append(gpa, token);
                     token.start(.START, row, col);
@@ -181,7 +183,6 @@ pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
             },
             else => {},
         }
-        //i += 1;
         col += 1;
     }
 
@@ -290,4 +291,17 @@ test "lexer /+" {
     try expectEqualTokens(.SLASH_PLUS, "/+", 0, 6, t.items[1]);
     try expectEqualTokens(.ID, "func1", 0, 9, t.items[2]);
     try expectEqualTokens(.PARAM, "", 0, 15, t.items[3]);
+}
+
+test "lexer keywords" {
+    var t = try lexer(std.testing.allocator, "entry/ func1()\nexit/ func2()\ninit/ func3()\n");
+    defer t.deinit(std.testing.allocator);
+
+    try expectEqualTokens(.ENTRY, "entry", 0, 0, t.items[0]);
+    try expectEqualTokens(.EXIT, "exit", 1, 0, t.items[4]);
+    try expectEqualTokens(.INIT, "init", 2, 0, t.items[8]);
+}
+
+test "lexer param error" {
+    try std.testing.expectError(error.UnexpectedEOF, lexer(std.testing.allocator, "guard(ananan"));
 }
