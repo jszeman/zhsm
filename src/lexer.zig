@@ -39,7 +39,8 @@ pub const TokenFormat = enum {
     COMMENT,
     ENTRY,
     EXIT,
-    INIT};
+    INIT,
+    VOID};
 // zig fmt: on
 
 pub const Token = struct {
@@ -67,7 +68,84 @@ fn handle_keywords(s: []const u8) TokenFormat {
     return .ID;
 }
 
-pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
+/// Construct a user friendly error text.
+/// Example use:
+/// txt = "SIGNAL1 [guard()]/ func()\nSIGNAL2/ ()\n"
+/// msg = "Expected identifier"
+/// row = 1
+/// col = 9
+/// return:
+/// "Expected identifier at row 1 column 9:"
+/// "SIGNAL1 [guard()]/ func()"
+/// "SIGNAL2/ ()"
+/// "_________^_"
+pub fn error_desc(
+    gpa: Allocator,
+    txt: []const u8,
+    msg: []const u8,
+    row: u32,
+    col: u32,
+) ![]u8 {
+    var result = std.ArrayList(u8).empty;
+    errdefer result.deinit(gpa);
+
+    // Error message
+    try result.appendSlice(gpa, msg);
+
+    try result.print(gpa, " at row {d} column {d}:\n", .{
+        row,
+        col,
+    });
+
+    // Find the requested line and add it.
+    var current_row: u32 = 0;
+    var line_start: usize = 0;
+
+    for (txt, 0..) |c, i| {
+        if (current_row == row and c == '\n') {
+            try result.appendSlice(gpa, txt[line_start..i]);
+            break;
+        }
+
+        if (c == '\n') {
+            current_row += 1;
+
+            if (current_row == row) {
+                line_start = i + 1;
+            }
+        }
+    } else {
+        // The requested line is the final line without a trailing newline.
+        if (current_row == row) {
+            try result.appendSlice(gpa, txt[line_start..]);
+        }
+    }
+
+    try result.append(gpa, '\n');
+
+    // Add the marker line.
+    for (0..col) |_| {
+        try result.append(gpa, '_');
+    }
+    try result.append(gpa, '^');
+
+    return try result.toOwnedSlice(gpa);
+}
+
+test "error_desc" {
+    const desc = try error_desc(
+        std.testing.allocator,
+        "SIGNAL1 [guard()]/ func()\nSIGNAL2/ ()\n",
+        "Expected identifier",
+        1,
+        9,
+    );
+    defer std.testing.allocator.free(desc);
+
+    std.debug.print("{s}\n", .{desc});
+}
+
+pub fn lexer(gpa: Allocator, txt: []const u8, error_str: ?*[]const u8) !std.ArrayList(Token) {
     var tokens = try std.ArrayList(Token).initCapacity(gpa, txt.len / 2);
     errdefer tokens.deinit(gpa);
 
@@ -160,7 +238,12 @@ pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
                         continue :sw .START;
                     }
                 },
-                0 => return error.UnexpectedEOF,
+                0 => {
+                    if (error_str != null) {
+                        error_str.?.* = try error_desc(gpa, txt, "Expected a )", row, col);
+                    }
+                    return error.UnexpectedEOF;
+                },
                 else => {},
             },
             .COMMENT => switch (c) {
@@ -190,7 +273,7 @@ pub fn lexer(gpa: Allocator, txt: []const u8) !std.ArrayList(Token) {
 }
 
 test "lexer" {
-    var t = try lexer(std.testing.allocator, " func(a(b)) \n  foo(45+56)   ");
+    var t = try lexer(std.testing.allocator, " func(a(b)) \n  foo(45+56)   ", null);
     defer t.deinit(std.testing.allocator);
 
     try std.testing.expectEqual(TokenFormat.ID, t.items[0].format);
@@ -219,7 +302,7 @@ fn expectEqualTokens(f: TokenFormat, s: []const u8, row: u32, col: u32, t: Token
 }
 
 test "lexer []" {
-    var t = try lexer(std.testing.allocator, "SIGNAL [guard(param1, param_func(a[5]))]");
+    var t = try lexer(std.testing.allocator, "SIGNAL [guard(param1, param_func(a[5]))]", null);
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.ID, "SIGNAL", 0, 0, t.items[0]);
@@ -230,7 +313,7 @@ test "lexer []" {
 }
 
 test "lexer [not]" {
-    var t = try lexer(std.testing.allocator, "SIGNAL [not guard(param1, param_func(a[5]))]");
+    var t = try lexer(std.testing.allocator, "SIGNAL [not guard(param1, param_func(a[5]))]", null);
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.ID, "SIGNAL", 0, 0, t.items[0]);
@@ -242,7 +325,7 @@ test "lexer [not]" {
 }
 
 test "lexer /" {
-    var t = try lexer(std.testing.allocator, "SIGNAL [not guard()]/ func()");
+    var t = try lexer(std.testing.allocator, "SIGNAL [not guard()]/ func()", null);
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.ID, "SIGNAL", 0, 0, t.items[0]);
@@ -257,7 +340,7 @@ test "lexer /" {
 }
 
 test "lexer comment" {
-    var t = try lexer(std.testing.allocator, "// comment\nSIGNAL/ func() // comment");
+    var t = try lexer(std.testing.allocator, "// comment\nSIGNAL/ func() // comment", null);
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.COMMENT, " comment", 0, 0, t.items[0]);
@@ -269,7 +352,7 @@ test "lexer comment" {
 }
 
 test "lexer curly" {
-    var t = try lexer(std.testing.allocator, "// comment\nSIGNAL/ {func1() func2()}");
+    var t = try lexer(std.testing.allocator, "// comment\nSIGNAL/ {func1() func2()}", null);
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.COMMENT, " comment", 0, 0, t.items[0]);
@@ -284,7 +367,7 @@ test "lexer curly" {
 }
 
 test "lexer /+" {
-    var t = try lexer(std.testing.allocator, "SIGNAL/+ func1()");
+    var t = try lexer(std.testing.allocator, "SIGNAL/+ func1()", null);
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.ID, "SIGNAL", 0, 0, t.items[0]);
@@ -294,7 +377,7 @@ test "lexer /+" {
 }
 
 test "lexer keywords" {
-    var t = try lexer(std.testing.allocator, "entry/ func1()\nexit/ func2()\ninit/ func3()\n");
+    var t = try lexer(std.testing.allocator, "entry/ func1()\nexit/ func2()\ninit/ func3()\n", null);
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.ENTRY, "entry", 0, 0, t.items[0]);
@@ -303,5 +386,8 @@ test "lexer keywords" {
 }
 
 test "lexer param error" {
-    try std.testing.expectError(error.UnexpectedEOF, lexer(std.testing.allocator, "guard(ananan"));
+    var error_str: []const u8 = "";
+    try std.testing.expectError(error.UnexpectedEOF, lexer(std.testing.allocator, "guard(ananan", &error_str));
+    std.debug.print("{s}\n", .{error_str});
+    std.testing.allocator.free(error_str);
 }
