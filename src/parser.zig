@@ -12,9 +12,12 @@ const States = enum {
     signal,
     sys_signal,
     guard,
+    guard_param,
+    expect_rsquare,
     handler,
     func,
     func_group,
+    expect_slash,
 };
 // zig fmt: on
 
@@ -151,6 +154,8 @@ pub fn parse(
 
     var signal: *Value = undefined;
     var guard: *Value = undefined;
+    var guard_name: Token = undefined;
+    var guard_param: Token = undefined;
     var func_name: Token = undefined;
     var func_param: Token = undefined;
     const empty: Token = .{ .format = .VOID, .slice = "", .col = 0, .row = 0 };
@@ -243,7 +248,80 @@ pub fn parse(
                     return error.UnexpectedToken;
                 },
             },
-            else => {},
+            .guard => switch (token.format) {
+                .COMMENT => continue,
+
+                .ID => {
+                    guard_name = token;
+                    state = .guard_param;
+                },
+                .VOID => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function call", token.row, token.col);
+                    }
+                    return error.UnexpectedEndOfInput;
+                },
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
+            .guard_param => switch (token.format) {
+                .COMMENT => continue,
+
+                .PARAM => {
+                    guard_param = token;
+                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param);
+                    state = .expect_rsquare;
+                },
+                .VOID => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function arguments", token.row, token.col);
+                    }
+                    return error.UnexpectedEndOfInput;
+                },
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
+            .expect_rsquare => switch (token.format) {
+                .COMMENT => continue,
+
+                .RSQUARE => {
+                    state = .expect_slash;
+                },
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected ]", token.row, token.col);
+                    }
+                    return error.UnexpectedEndOfInput;
+                },
+            },
+            .expect_slash => switch (token.format) {
+                .COMMENT => continue,
+
+                .SLASH => {
+                    state = .handler;
+                },
+                .VOID => {},
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected /", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
+            else => {
+                if (error_str != null) {
+                    error_str.?.* = try lexer.error_desc(gpa, txt, "Functionality not yet implemented", token.row, token.col);
+                }
+                return error.NotImplemented;
+            },
         }
     }
 }
@@ -287,10 +365,13 @@ fn write(v: Value, io: std.Io, path: []const u8) !void {
 
 const TEST_TXT1 =
     \\ // Comment
-    \\ SIG1/ sig1_func(sig1_param
+    \\ SIG1 [guard1(guard_param1)]/ sig1_func(sig1_param)
+    \\ SIG3/ sig3_func(sig3_param)
+    \\ SIG3 [sig3_guard(s3g_param)]/ sig3g_func(sig3g_param)
+    \\ SIG2 [guard2()]
 ;
 
-test "parse 1" {
+test "parser: 1" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
 
