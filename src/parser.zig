@@ -1,0 +1,308 @@
+const std = @import("std");
+const json = std.json;
+const Value = std.json.Value;
+const Allocator = std.mem.Allocator;
+const lexer = @import("lexer.zig");
+const Token = lexer.Token;
+const TokenList = std.ArrayList(Token);
+
+// zig fmt: off
+const States = enum {
+    start,
+    signal,
+    sys_signal,
+    guard,
+    handler,
+    func,
+    func_group,
+};
+// zig fmt: on
+
+/// Add function call to a guard. Function calls are stored as
+/// [function_name, function_param] pairs. Here params means all
+/// parameters given to the function.
+fn add_func_to_guard(
+    gpa: Allocator,
+    guard: *Value,
+    func_name: Token,
+    func_param: Token,
+) !void {
+    if (guard.* != .object) return error.NotAnObject;
+
+    var func: Value = .{ .array = .init(gpa) };
+    try func.array.append(.{ .string = func_name.slice });
+    try func.array.append(.{ .string = func_param.slice });
+
+    const funcs = guard.*.object.getPtr("funcs") orelse return error.MissingFuncsArray;
+
+    try funcs.*.array.append(func);
+}
+
+/// Add a guard to a signal. Return an error, if the guard already exists.
+/// Previously defining multiple instances of signals was allowed as a
+/// workaround of the parser limmitation that only alloved one function call
+/// per signal, but with the new parser grouping functions with {} in one
+/// signal is required.
+fn add_guard_to_signal(
+    gpa: Allocator,
+    signal: *Value,
+    guard_name: Token,
+    guard_param: Token,
+) !*Value {
+    if (signal.* != .object) return error.NotAnObject;
+
+    const guards = signal.*.object.getPtr("guards") orelse return error.MissingGuardsObj;
+
+    if (guards.*.object.get(guard_name.slice) != null) {
+        return error.AleadyExists;
+    }
+
+    var guard: Value = .{ .object = .{} };
+
+    try guard.object.put(gpa, "guard_func", .{ .string = guard_name.slice });
+    try guard.object.put(gpa, "guard_param", .{ .string = guard_param.slice });
+    try guard.object.put(gpa, "target", .{ .string = "" });
+    try guard.object.put(gpa, "target_title", .{ .string = "" });
+    try guard.object.put(gpa, "lca", .{ .string = "" });
+    try guard.object.put(gpa, "funcs", .{ .array = .init(gpa) });
+
+    var guard_key_str: []const u8 = "";
+
+    if (guard_name.slice.len > 0) {
+        var guard_key_lst = try std.ArrayList(u8).initCapacity(gpa, guard_name.slice.len + guard_param.slice.len + 2);
+        try guard_key_lst.print(gpa, "{s}({s})", .{ guard_name.slice, guard_param.slice });
+        guard_key_str = try guard_key_lst.toOwnedSlice(gpa);
+    }
+
+    try guards.*.object.put(gpa, guard_key_str, guard);
+
+    return guards.*.object.getPtr(guard_key_str).?;
+}
+
+/// Return a signal from a state. If it doesn't exist add a new one.
+/// There are two types of signals in the state object:
+///     - regular signals, names defined by the user
+///     - system signals (entry, exit and init)
+/// The main difference is that system signals can't have guards
+fn add_signal_to_state(
+    gpa: Allocator,
+    state: *Value,
+    signal: Token,
+) !*Value {
+    if (state.* != .object) return error.NotAnObject;
+
+    var grp_name: []const u8 = "signals";
+    if ((signal.format == .ENTRY) or
+        (signal.format == .EXIT) or
+        (signal.format == .INIT))
+    {
+        grp_name = "sys_signals";
+    }
+
+    const signals = state.object.getPtr(grp_name) orelse return error.MissingSignalGroup;
+
+    if (signals.*.object.getPtr(signal.slice)) |existing| {
+        return existing;
+    }
+
+    var sig: Value = .{ .object = .{} };
+    try sig.object.put(gpa, "name", .{ .string = signal.slice });
+    try sig.object.put(gpa, "guards", .{ .object = .{} });
+
+    try signals.*.object.put(gpa, signal.slice, sig);
+
+    return signals.*.object.getPtr(signal.slice).?;
+}
+
+test "add_signal" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const gpa = arena.allocator();
+
+    var state: Value = .{ .object = .{} };
+    try state.object.put(gpa, "signals", .{ .object = .{} });
+    try state.object.put(gpa, "sys_signals", .{ .object = .{} });
+
+    const s = try add_signal_to_state(gpa, &state, .{ .format = .ID, .slice = "SIG" });
+
+    const n = s.*.object.get("name");
+
+    try std.testing.expectEqualSlices(u8, n.?.string, "SIG");
+}
+
+pub fn parse(
+    gpa: Allocator,
+    txt: []const u8,
+    error_str: ?*[]const u8,
+    object: *Value,
+    target: []const u8,
+    target_title: []const u8,
+    target_type: []const u8,
+) !void {
+    var tokens = try lexer.lexer(gpa, txt, error_str);
+    defer tokens.deinit(gpa);
+
+    _ = target;
+    _ = target_title;
+    _ = target_type;
+
+    var state: States = .start;
+
+    var signal: *Value = undefined;
+    var guard: *Value = undefined;
+    var func_name: Token = undefined;
+    var func_param: Token = undefined;
+    const empty: Token = .{ .format = .VOID, .slice = "", .col = 0, .row = 0 };
+
+    for (tokens.items) |token| {
+        switch (state) {
+            .start => switch (token.format) {
+                .COMMENT => continue,
+                .ID => {
+                    signal = try add_signal_to_state(gpa, object, token);
+                    state = .signal;
+                },
+                .LSQUARE => {
+                    signal = try add_signal_to_state(gpa, object, .{ .format = .ID, .slice = "" });
+                    state = .guard;
+                },
+                .ENTRY, .EXIT, .INIT => {
+                    signal = try add_signal_to_state(gpa, object, token);
+                    state = .sys_signal;
+                },
+                .VOID => {},
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
+            .signal => switch (token.format) {
+                .COMMENT => continue,
+
+                .LSQUARE => {
+                    state = .guard;
+                },
+                .SLASH => {
+                    guard = try add_guard_to_signal(gpa, signal, empty, empty);
+                    state = .handler;
+                },
+                .VOID => {
+                    guard = try add_guard_to_signal(gpa, signal, empty, empty);
+                },
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
+            .handler => switch (token.format) {
+                .COMMENT => continue,
+
+                .LCURLY => {
+                    state = .func_group;
+                },
+                .ID => {
+                    func_name = token;
+                    state = .func;
+                },
+                .VOID => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function call or group", token.row, token.col);
+                    }
+                    return error.UnexpectedEndOfInput;
+                },
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
+            .func => switch (token.format) {
+                .COMMENT => continue,
+
+                .PARAM => {
+                    func_param = token;
+                    try add_func_to_guard(gpa, guard, func_name, func_param);
+                    state = .start;
+                },
+                .VOID => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function arguments", token.row, token.col);
+                    }
+                    return error.UnexpectedEndOfInput;
+                },
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
+            else => {},
+        }
+    }
+}
+
+const EMPTY_STATE =
+    \\{
+    \\    "signals": {},
+    \\    "sys_signals": {
+    \\        "entry": {},
+    \\        "exit": {},
+    \\        "init": {
+    \\            "funcs": [],
+    \\            "target": "",
+    \\            "target_title": "",
+    \\            "lca": ""
+    \\        }
+    \\    },
+    \\    "guards": {},
+    \\    "parent": "",
+    \\    "children": [],
+    \\    "title": "",
+    \\    "type": "",
+    \\    "initial": ""
+    \\}
+;
+
+fn write(v: Value, io: std.Io, path: []const u8) !void {
+    const file = try std.Io.Dir.cwd().createFile(io, path, .{});
+    defer file.close(io);
+
+    var write_buf: [4096]u8 = undefined;
+    var file_writer = file.writer(io, &write_buf);
+
+    var write_stream: std.json.Stringify = .{
+        .writer = &file_writer.interface,
+        .options = .{ .whitespace = .indent_2 },
+    };
+    try write_stream.write(v);
+    try file_writer.interface.flush();
+}
+
+const TEST_TXT1 =
+    \\ // Comment
+    \\ SIG1/ sig1_func(sig1_param
+;
+
+test "parse 1" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const gpa = arena.allocator();
+
+    var state = try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{});
+
+    var error_str: []const u8 = "";
+
+    parse(gpa, TEST_TXT1, &error_str, &state.value, "state_0", "C", "normal") catch {
+        std.debug.print("{s}\n", .{error_str});
+    };
+
+    try write(state.value, std.testing.io, "d:\\test\\zig\\zhsm\\junk\\parser_test.json");
+}

@@ -69,16 +69,21 @@ fn handle_keywords(s: []const u8) TokenFormat {
 }
 
 /// Construct a user friendly error text.
-/// Example use:
-/// txt = "SIGNAL1 [guard()]/ func()\nSIGNAL2/ ()\n"
+///
+/// Example:
+/// txt =
+///     "SIGNAL1 [guard()]/ func()\n"
+///     "SIGNAL2/ ()\n"
+///
 /// msg = "Expected identifier"
 /// row = 1
 /// col = 9
-/// return:
-/// "Expected identifier at row 1 column 9:"
-/// "SIGNAL1 [guard()]/ func()"
-/// "SIGNAL2/ ()"
-/// "_________^_"
+///
+/// Result:
+///     Expected identifier at row 1 column 9:
+///     SIGNAL1 [guard()]/ func()
+///     SIGNAL2/ ()
+///     _________^
 pub fn error_desc(
     gpa: Allocator,
     txt: []const u8,
@@ -89,45 +94,40 @@ pub fn error_desc(
     var result = std.ArrayList(u8).empty;
     errdefer result.deinit(gpa);
 
-    // Error message
-    try result.appendSlice(gpa, msg);
-
-    try result.print(gpa, " at row {d} column {d}:\n", .{
+    try result.print(gpa, "{s} at row {d} column {d}:\n", .{
+        msg,
         row,
         col,
     });
 
-    // Find the requested line and add it.
     var current_row: u32 = 0;
-    var line_start: usize = 0;
+    var i: usize = 0;
 
-    for (txt, 0..) |c, i| {
-        if (current_row == row and c == '\n') {
-            try result.appendSlice(gpa, txt[line_start..i]);
-            break;
-        }
+    while (i < txt.len) {
+        const line_start = i;
 
-        if (c == '\n') {
-            current_row += 1;
+        // Find the end of the current line.
+        while (i < txt.len and txt[i] != '\n') : (i += 1) {}
 
-            if (current_row == row) {
-                line_start = i + 1;
-            }
-        }
-    } else {
-        // The requested line is the final line without a trailing newline.
+        // Copy the line, without its newline.
+        try result.appendSlice(gpa, txt[line_start..i]);
+        try result.append(gpa, '\n');
+
+        // Insert the marker after the marked row.
         if (current_row == row) {
-            try result.appendSlice(gpa, txt[line_start..]);
+            for (0..col) |_| {
+                try result.append(gpa, '_');
+            }
+            try result.appendSlice(gpa, "^\n");
         }
-    }
 
-    try result.append(gpa, '\n');
+        // Skip the newline.
+        if (i < txt.len and txt[i] == '\n') {
+            i += 1;
+        }
 
-    // Add the marker line.
-    for (0..col) |_| {
-        try result.append(gpa, '_');
+        current_row += 1;
     }
-    try result.append(gpa, '^');
 
     return try result.toOwnedSlice(gpa);
 }
@@ -229,6 +229,11 @@ pub fn lexer(gpa: Allocator, txt: []const u8, error_str: ?*[]const u8) !std.Arra
             },
             .PARAM => switch (c) {
                 '(' => paren_cnt += 1,
+                '\n' => {
+                    row += 1;
+                    col = 0;
+                    continue :loop; // Continue here to prevent increasing col
+                },
                 ')' => {
                     paren_cnt -= 1;
                     if (paren_cnt == 0) {
@@ -268,6 +273,8 @@ pub fn lexer(gpa: Allocator, txt: []const u8, error_str: ?*[]const u8) !std.Arra
         }
         col += 1;
     }
+
+    try tokens.append(gpa, .{ .format = .VOID, .slice = "", .col = col, .row = row });
 
     return tokens;
 }
@@ -387,7 +394,7 @@ test "lexer keywords" {
 
 test "lexer param error" {
     var error_str: []const u8 = "";
-    try std.testing.expectError(error.UnexpectedEOF, lexer(std.testing.allocator, "guard(ananan", &error_str));
+    try std.testing.expectError(error.UnexpectedEOF, lexer(std.testing.allocator, "//comment\nguard(ananan\n//more comment", &error_str));
     std.debug.print("{s}\n", .{error_str});
     std.testing.allocator.free(error_str);
 }
