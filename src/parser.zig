@@ -441,19 +441,80 @@ const TEST_TXT1 =
     \\ SIG2 [not guard2()]
 ;
 
+const EXPECTED_JSON = @embedFile("test_data/parser_test_expected.json");
+
+pub fn json_equal(a: std.json.Value, b: std.json.Value) bool {
+    if (std.meta.activeTag(a) != std.meta.activeTag(b))
+        return false;
+
+    return switch (a) {
+        .null => true,
+
+        .bool => |a_value| a_value == b.bool,
+
+        .integer => |a_value| a_value == b.integer,
+
+        .float => |a_value| a_value == b.float,
+
+        .number_string => |a_value| std.mem.eql(u8, a_value, b.number_string),
+
+        .string => |a_value| std.mem.eql(u8, a_value, b.string),
+
+        .array => |a_array| blk: {
+            const b_array = b.array;
+
+            if (a_array.items.len != b_array.items.len)
+                break :blk false;
+
+            for (a_array.items, b_array.items) |a_item, b_item| {
+                if (!json_equal(a_item, b_item))
+                    break :blk false;
+            }
+
+            break :blk true;
+        },
+
+        .object => |a_object| blk: {
+            const b_object = b.object;
+
+            if (a_object.count() != b_object.count())
+                break :blk false;
+
+            var it = a_object.iterator();
+
+            while (it.next()) |entry| {
+                const key = entry.key_ptr.*;
+                const a_value = entry.value_ptr.*;
+
+                const b_value = b_object.get(key) orelse
+                    break :blk false;
+
+                if (!json_equal(a_value, b_value))
+                    break :blk false;
+            }
+
+            break :blk true;
+        },
+    };
+}
+
 test "parser: 1" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
 
     const gpa = arena.allocator();
 
-    var state = try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{});
+    var state = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{})).value;
 
     var error_str: []const u8 = "";
 
-    parse(gpa, TEST_TXT1, &error_str, &state.value, "state_0", "C", "normal") catch {
+    parse(gpa, TEST_TXT1, &error_str, &state, "state_0", "C", "normal") catch {
         std.debug.print("{s}\n", .{error_str});
     };
 
-    try write(state.value, std.testing.io, "d:\\test\\zig\\zhsm\\junk\\parser_test.json");
+    try write(state, std.testing.io, "d:\\test\\zig\\zhsm\\junk\\parser_test.json");
+
+    const expected = (try std.json.parseFromSlice(std.json.Value, gpa, EXPECTED_JSON, .{})).value;
+
+    try std.testing.expect(json_equal(expected, state));
 }

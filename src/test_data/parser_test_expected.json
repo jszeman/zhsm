@@ -1,0 +1,103 @@
+{
+  "signals": {
+    "SIG1": {
+      "name": "SIG1",
+      "guards": {
+        "guard1(guard_param1)": {
+          "guard_func": "guard1",
+          "guard_param": "guard_param1",
+          "guard_neg": false,
+          "extend_super": false,
+          "target": "",
+          "target_title": "",
+          "lca": "",
+          "funcs": [
+            [
+              "sig1_func",
+              "sig1_param"
+            ]
+          ]
+        }
+      }
+    },
+    "SIG3": {
+      "name": "SIG3",
+      "guards": {
+        "": {
+          "guard_func": "",
+          "guard_param": "",
+          "guard_neg": false,
+          "extend_super": false,
+          "target": "",
+          "target_title": "",
+          "lca": "",
+          "funcs": [
+            [
+              "sig3_func",
+              "sig3_param"
+            ]
+          ]
+        },
+        "sig3_guard(s3g_param)": {
+          "guard_func": "sig3_guard",
+          "guard_param": "s3g_param",
+          "guard_neg": false,
+          "extend_super": true,
+          "target": "",
+          "target_title": "",
+          "lca": "",
+          "funcs": [
+            [
+              "sig3g_func",
+              "sig3\n param"
+            ]
+          ]
+        }
+      }
+    },
+    "SIG4": {
+      "name": "SIG4",
+      "guards": {
+        "": {
+          "guard_func": "",
+          "guard_param": "",
+          "guard_neg": false,
+          "extend_super": false,
+          "target": "",
+          "target_title": "",
+          "lca": "",
+          "funcs": [
+            [
+              "sig4_func1",
+              ""
+            ],
+            [
+              "sig4_func2",
+              "sig4_param2, \"hello\""
+            ]
+          ]
+        }
+      }
+    },
+    "SIG2": {
+      "name": "SIG2",
+      "guards": {}
+    }
+  },
+  "sys_signals": {
+    "entry": {},
+    "exit": {},
+    "init": {
+      "funcs": [],
+      "target": "",
+      "target_title": "",
+      "lca": ""
+    }
+  },
+  "guards": {},
+  "parent": "",
+  "children": [],
+  "title": "",
+  "type": "",
+  "initial": ""
+}
