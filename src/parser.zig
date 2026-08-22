@@ -52,6 +52,8 @@ fn add_guard_to_signal(
     signal: *Value,
     guard_name: Token,
     guard_param: Token,
+    guard_neg: bool,
+    extend_super: bool,
 ) !*Value {
     if (signal.* != .object) return error.NotAnObject;
 
@@ -65,6 +67,8 @@ fn add_guard_to_signal(
 
     try guard.object.put(gpa, "guard_func", .{ .string = guard_name.slice });
     try guard.object.put(gpa, "guard_param", .{ .string = guard_param.slice });
+    try guard.object.put(gpa, "guard_neg", .{ .bool = guard_neg });
+    try guard.object.put(gpa, "extend_super", .{ .bool = extend_super });
     try guard.object.put(gpa, "target", .{ .string = "" });
     try guard.object.put(gpa, "target_title", .{ .string = "" });
     try guard.object.put(gpa, "lca", .{ .string = "" });
@@ -157,6 +161,7 @@ pub fn parse(
     var guard: *Value = undefined;
     var guard_name: Token = undefined;
     var guard_param: Token = undefined;
+    var guard_neg: bool = false;
     var func_name: Token = undefined;
     var func_param: Token = undefined;
     const empty: Token = .{ .format = .VOID, .slice = "", .col = 0, .row = 0 };
@@ -192,11 +197,18 @@ pub fn parse(
                     state = .guard;
                 },
                 .SLASH => {
-                    guard = try add_guard_to_signal(gpa, signal, empty, empty);
+                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, false);
+                    guard_neg = false;
+                    state = .handler;
+                },
+                .SLASH_PLUS => {
+                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, true);
+                    guard_neg = false;
                     state = .handler;
                 },
                 .VOID => {
-                    guard = try add_guard_to_signal(gpa, signal, empty, empty);
+                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, false);
+                    guard_neg = false;
                 },
                 else => {
                     if (error_str != null) {
@@ -256,6 +268,9 @@ pub fn parse(
                     guard_name = token;
                     state = .guard_param;
                 },
+                .NOT => {
+                    guard_neg = true;
+                },
                 .VOID => {
                     if (error_str != null) {
                         error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function call", token.row, token.col);
@@ -274,7 +289,6 @@ pub fn parse(
 
                 .PARAM => {
                     guard_param = token;
-                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param);
                     state = .expect_rsquare;
                 },
                 .VOID => {
@@ -307,6 +321,14 @@ pub fn parse(
                 .COMMENT => continue,
 
                 .SLASH => {
+                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, false);
+                    guard_neg = false;
+                    state = .handler;
+                },
+
+                .SLASH_PLUS => {
+                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, true);
+                    guard_neg = false;
                     state = .handler;
                 },
                 .VOID => {},
@@ -412,10 +434,11 @@ const TEST_TXT1 =
     \\ // Comment
     \\ SIG1 [guard1(guard_param1)]/ sig1_func(sig1_param)
     \\ SIG3/ sig3_func(sig3_param) // Some comment
-    \\ SIG3 [sig3_guard(s3g_param)]/ sig3g_func(sig3g_param)
+    \\ SIG3 [sig3_guard(s3g_param)]/+ sig3g_func(sig3
+    \\ param)
     \\ // More comment
-    \\ SIG4/ {sig4_func1(); sig4_func2(sig4_param2)}
-    \\ SIG2 [guard2()]
+    \\ SIG4/ {sig4_func1(); sig4_func2(sig4_param2, "hello")}
+    \\ SIG2 [not guard2()]
 ;
 
 test "parser: 1" {
