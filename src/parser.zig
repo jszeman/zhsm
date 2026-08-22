@@ -17,6 +17,7 @@ const States = enum {
     handler,
     func,
     func_group,
+    func_group_param,
     expect_slash,
 };
 // zig fmt: on
@@ -316,6 +317,50 @@ pub fn parse(
                     return error.UnexpectedToken;
                 },
             },
+            .func_group => switch (token.format) {
+                .COMMENT => continue,
+
+                .RCURLY => {
+                    state = .start;
+                },
+                .ID => {
+                    func_name = token;
+                    state = .func_group_param;
+                },
+                .VOID => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function call", token.row, token.col);
+                    }
+                    return error.UnexpectedEndOfInput;
+                },
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
+            .func_group_param => switch (token.format) {
+                .COMMENT => continue,
+
+                .PARAM => {
+                    func_param = token;
+                    try add_func_to_guard(gpa, guard, func_name, func_param);
+                    state = .func_group;
+                },
+                .VOID => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function arguments", token.row, token.col);
+                    }
+                    return error.UnexpectedEndOfInput;
+                },
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
             else => {
                 if (error_str != null) {
                     error_str.?.* = try lexer.error_desc(gpa, txt, "Functionality not yet implemented", token.row, token.col);
@@ -366,8 +411,10 @@ fn write(v: Value, io: std.Io, path: []const u8) !void {
 const TEST_TXT1 =
     \\ // Comment
     \\ SIG1 [guard1(guard_param1)]/ sig1_func(sig1_param)
-    \\ SIG3/ sig3_func(sig3_param)
+    \\ SIG3/ sig3_func(sig3_param) // Some comment
     \\ SIG3 [sig3_guard(s3g_param)]/ sig3g_func(sig3g_param)
+    \\ // More comment
+    \\ SIG4/ {sig4_func1(); sig4_func2(sig4_param2)}
     \\ SIG2 [guard2()]
 ;
 
