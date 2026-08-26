@@ -1,11 +1,20 @@
 const std = @import("std");
+const parser = @import("parser.zig");
 
 const EMPTY_STATE =
     \\{
     \\    "signals": {},
     \\    "sys_signals": {
-    \\        "entry": {},
-    \\        "exit": {},
+    \\        "entry": {
+    \\            "funcs": [],
+    \\            "target": "",
+    \\            "target_title": "",
+    \\            "lca": ""},
+    \\        "exit": {
+    \\            "funcs": [],
+    \\            "target": "",
+    \\            "target_title": "",
+    \\            "lca": ""},
     \\        "init": {
     \\            "funcs": [],
     \\            "target": "",
@@ -49,7 +58,27 @@ pub const IR = struct {
         return state.value;
     }
 
-    fn copy_states(self: *IR, allocator: std.mem.Allocator, src_states: std.json.Value) !void {
+    fn concat_string_array(
+        allocator: std.mem.Allocator,
+        value: std.json.Value,
+    ) ![]u8 {
+        if (value != .array)
+            return error.ExpectedArray;
+
+        var result: std.ArrayList(u8) = .empty;
+        errdefer result.deinit(allocator);
+
+        for (value.array.items) |item| {
+            if (item != .string)
+                return error.ExpectedString;
+
+            try result.appendSlice(allocator, item.string);
+        }
+
+        return result.toOwnedSlice(allocator);
+    }
+
+    fn copy_states(self: *IR, gpa: std.mem.Allocator, src_states: std.json.Value) !void {
         const states_value = self.data.object.getPtr("states") orelse
             return error.MissingStates;
 
@@ -59,11 +88,29 @@ pub const IR = struct {
         const dst_states = &states_value.object;
 
         var it = src_states.object.iterator();
+
+        var error_str: []const u8 = "";
+
         while (it.next()) |entry| {
             const key = entry.key_ptr.*;
-            _ = entry.value_ptr.*;
+            const src_state = entry.value_ptr.*;
 
-            try dst_states.put(allocator, key, try self.empty_state(allocator));
+            const state_type = src_state.object.get("type") orelse return error.MissingStateType;
+            if (!std.mem.eql(u8, "normal", state_type.string)) continue;
+
+            try dst_states.put(gpa, key, try self.empty_state(gpa));
+            const dst_state = dst_states.getPtr(key).?;
+
+            const txt_array = src_state.object.get("text") orelse return error.MissingText;
+
+            const txt = try concat_string_array(gpa, txt_array);
+
+            parser.parse(gpa, txt, &error_str, dst_state, "", "", "normal") catch |err| {
+                std.debug.print("{s}", .{error_str});
+                return err;
+            };
+
+            //gpa.free(txt);
         }
     }
 
@@ -96,7 +143,7 @@ pub const IR = struct {
     }
 };
 
-test "generate" {
+test "codegen: 1" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
 
@@ -104,7 +151,7 @@ test "generate" {
 
     const cwd = std.Io.Dir.cwd();
 
-    const content = try cwd.readFileAlloc(std.testing.io, "d:\\test\\zig\\zgui\\junk\\tutorial.json", gpa, .unlimited);
+    const content = try cwd.readFileAlloc(std.testing.io, "d:\\test\\zig\\zhsm\\junk\\tutorial.json", gpa, .unlimited);
 
     const json = try std.json.parseFromSlice(std.json.Value, gpa, content, .{});
     defer json.deinit();
@@ -112,5 +159,5 @@ test "generate" {
     var ir: IR = try IR.init(gpa);
     try ir.process(gpa, json.value);
 
-    try ir.write(std.testing.io, "d:\\test\\zig\\zgui\\junk\\gen.json");
+    try ir.write(std.testing.io, "d:\\test\\zig\\zhsm\\junk\\gen.json");
 }

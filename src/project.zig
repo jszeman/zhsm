@@ -3,6 +3,7 @@ const Io = std.Io;
 const json = std.json;
 
 const codegen = @import("codegen.zig");
+const IR = codegen.IR;
 
 pub const project_error = error{ FileNotFound, DataNotFound };
 

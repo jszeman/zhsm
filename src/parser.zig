@@ -167,6 +167,7 @@ pub fn parse(
     const empty: Token = .{ .format = .VOID, .slice = "", .col = 0, .row = 0 };
 
     for (tokens.items) |token| {
+        //std.debug.print("{s}\n", .{token.slice});
         switch (state) {
             .start => switch (token.format) {
                 .COMMENT => continue,
@@ -317,6 +318,22 @@ pub fn parse(
                     return error.UnexpectedEndOfInput;
                 },
             },
+            .sys_signal => switch (token.format) {
+                .COMMENT => continue,
+
+                .SLASH => {
+                    guard = signal;
+                    guard_neg = false;
+                    state = .handler;
+                },
+
+                else => {
+                    if (error_str != null) {
+                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected /", token.row, token.col);
+                    }
+                    return error.UnexpectedToken;
+                },
+            },
             .expect_slash => switch (token.format) {
                 .COMMENT => continue,
 
@@ -383,12 +400,12 @@ pub fn parse(
                     return error.UnexpectedToken;
                 },
             },
-            else => {
-                if (error_str != null) {
-                    error_str.?.* = try lexer.error_desc(gpa, txt, "Functionality not yet implemented", token.row, token.col);
-                }
-                return error.NotImplemented;
-            },
+            // else => {
+            //     if (error_str != null) {
+            //         error_str.?.* = try lexer.error_desc(gpa, txt, "Functionality not yet implemented", token.row, token.col);
+            //     }
+            //     return error.NotImplemented;
+            // },
         }
     }
 }
@@ -397,8 +414,16 @@ const EMPTY_STATE =
     \\{
     \\    "signals": {},
     \\    "sys_signals": {
-    \\        "entry": {},
-    \\        "exit": {},
+    \\        "entry": {
+    \\            "funcs": [],
+    \\            "target": "",
+    \\            "target_title": "",
+    \\            "lca": ""},
+    \\        "exit": {
+    \\            "funcs": [],
+    \\            "target": "",
+    \\            "target_title": "",
+    \\            "lca": ""},
     \\        "init": {
     \\            "funcs": [],
     \\            "target": "",
@@ -517,4 +542,20 @@ test "parser: 1" {
     const expected = (try std.json.parseFromSlice(std.json.Value, gpa, EXPECTED_JSON, .{})).value;
 
     try std.testing.expect(json_equal(expected, state));
+}
+
+test "parser: 2" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const gpa = arena.allocator();
+
+    var state = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{})).value;
+
+    var error_str: []const u8 = "";
+
+    parse(gpa, "entry/ print(\"A\")", &error_str, &state, "state_0", "C", "normal") catch |err| {
+        std.debug.print("{s}\n", .{error_str});
+        return err;
+    };
 }

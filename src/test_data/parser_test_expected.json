@@ -85,8 +85,16 @@
     }
   },
   "sys_signals": {
-    "entry": {},
-    "exit": {},
+    "entry": {
+      "funcs": [],
+      "target": "",
+      "target_title": "",
+      "lca": ""},
+    "exit": {
+      "funcs": [],
+      "target": "",
+      "target_title": "",
+      "lca": ""},
     "init": {
       "funcs": [],
       "target": "",
