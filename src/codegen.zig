@@ -1,5 +1,7 @@
 const std = @import("std");
 const parser = @import("parser.zig");
+const Value = std.json.Value;
+const Allocator = std.mem.Allocator;
 
 const EMPTY_STATE =
     \\{
@@ -87,6 +89,8 @@ pub const IR = struct {
 
         const dst_states = &states_value.object;
 
+        try dst_states.put(gpa, "__top__", try self.empty_state(gpa));
+
         var it = src_states.object.iterator();
 
         var error_str: []const u8 = "";
@@ -100,6 +104,7 @@ pub const IR = struct {
 
             try dst_states.put(gpa, key, try self.empty_state(gpa));
             const dst_state = dst_states.getPtr(key).?;
+            try dst_state.*.object.put(gpa, "title", src_state.object.get("title").?);
 
             const txt_array = src_state.object.get("text") orelse return error.MissingText;
 
@@ -114,6 +119,59 @@ pub const IR = struct {
         }
     }
 
+    fn add_transitions_to_states(self: *IR, gpa: Allocator, src: Value) !void {
+        const connectors = src.object.get("connectors") orelse return error.MissingConnectors;
+        var conn_map: std.StringHashMap([]const u8) = .init(gpa);
+        var it = connectors.object.iterator();
+
+        while (it.next()) |entry| {
+            const name = entry.key_ptr.*;
+            const conn = entry.value_ptr.*;
+
+            const parent = conn.object.get("parent").?.string;
+            try conn_map.put(name, parent);
+        }
+
+        const states = self.data.object.get("states").?;
+        const src_states = src.object.get("states").?;
+
+        const transitions = src.object.get("transitions") orelse return error.MissingTransitions;
+        it = transitions.object.iterator();
+
+        var error_str: []const u8 = "";
+
+        while (it.next()) |entry| {
+            const tr = entry.value_ptr.*;
+
+            const start = tr.object.get("start").?.string;
+            const end = tr.object.get("end").?.string;
+            const target_state_id = conn_map.get(end).?;
+            const target_state = states.object.get(target_state_id).?;
+            const target_title = target_state.object.get("title").?.string;
+            const parent_state_id = conn_map.get(start).?;
+
+            if (states.object.getPtr(parent_state_id)) |parent_state| {
+                const label = tr.object.get("label").?.string;
+
+                parser.parse(gpa, label, &error_str, parent_state, target_state_id, target_title, "normal") catch |err| {
+                    std.debug.print("{s}", .{error_str});
+                    return err;
+                };
+            } else {
+                const src_parent = src_states.object.get(parent_state_id).?;
+                const parent_type = src_parent.object.get("type").?.string;
+                if (std.mem.eql(u8, "initial", parent_type)) {
+                    const parent_id = src_parent.object.get("parent").?.string;
+                    const dst_parent = states.object.get(parent_id).?;
+                    const parent_sys_signals = dst_parent.object.get("sys_signals").?;
+                    const parent_init = parent_sys_signals.object.getPtr("init").?;
+                    try parent_init.*.object.put(gpa, "target", .{ .string = target_state_id });
+                    try parent_init.*.object.put(gpa, "target_title", .{ .string = target_title });
+                }
+            }
+        }
+    }
+
     pub fn process(self: *IR, allocator: std.mem.Allocator, src: std.json.Value) !void {
         if (src != .object) return error.InvalidDesignFormat;
         const root = src.object;
@@ -125,6 +183,8 @@ pub const IR = struct {
         if (states != .object) return error.StatesFormatError;
 
         try self.copy_states(allocator, states);
+
+        try self.add_transitions_to_states(allocator, data);
     }
 
     pub fn write(self: *IR, io: std.Io, path: []const u8) !void {
