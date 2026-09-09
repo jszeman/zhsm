@@ -33,6 +33,13 @@ const EMPTY_STATE =
     \\}
 ;
 
+const FuncCall = struct {
+    name: []const u8,
+    params: []const u8,
+};
+
+const FuncList = std.ArrayList(FuncCall);
+
 pub const IR = struct {
     data: std.json.Value,
 
@@ -53,8 +60,7 @@ pub const IR = struct {
         self.data.object.deinit(allocator);
     }
 
-    fn empty_state(self: *IR, gpa: std.mem.Allocator) !std.json.Value {
-        _ = self;
+    fn empty_state(gpa: std.mem.Allocator) !std.json.Value {
         const state = try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{});
 
         return state.value;
@@ -87,9 +93,9 @@ pub const IR = struct {
         if (states_value.* != .object)
             return error.StatesFormatError;
 
-        const dst_states = &states_value.object;
+        const dst_states = &states_value.*;
 
-        try dst_states.put(gpa, "__top__", try self.empty_state(gpa));
+        try dst_states.*.object.put(gpa, "__top__", try IR.empty_state(gpa));
 
         var it = src_states.object.iterator();
 
@@ -99,27 +105,36 @@ pub const IR = struct {
             const key = entry.key_ptr.*;
             const src_state = entry.value_ptr.*;
 
-            const state_type = src_state.object.get("type") orelse return error.MissingStateType;
-            if (!std.mem.eql(u8, "normal", state_type.string)) continue;
-
-            try dst_states.put(gpa, key, try self.empty_state(gpa));
-            const dst_state = dst_states.getPtr(key).?;
-            try dst_state.*.object.put(gpa, "title", src_state.object.get("title").?);
-
-            const txt_array = src_state.object.get("text") orelse return error.MissingText;
-
-            const txt = try concat_string_array(gpa, txt_array);
-
-            parser.parse(gpa, txt, &error_str, dst_state, "", "", "normal") catch |err| {
+            IR.copy_state(gpa, key, src_state, dst_states, &error_str) catch |err| {
                 std.debug.print("{s}", .{error_str});
                 return err;
             };
-
-            //gpa.free(txt);
         }
     }
 
-    fn add_transitions_to_states(self: *IR, gpa: Allocator, src: Value) !void {
+    fn copy_state(
+        gpa: Allocator,
+        name: []const u8,
+        src_state: Value,
+        dst_states: *Value,
+        error_str: *[]const u8,
+    ) !void {
+        const state_type = src_state.object.get("type") orelse return error.MissingStateType;
+        if (!std.mem.eql(u8, "normal", state_type.string)) return;
+
+        try dst_states.*.object.put(gpa, name, try IR.empty_state(gpa));
+        const dst_state = dst_states.*.object.getPtr(name).?;
+        try dst_state.*.object.put(gpa, "title", src_state.object.get("title").?);
+        try dst_state.*.object.put(gpa, "parent", src_state.object.get("parent").?);
+
+        const txt_array = src_state.object.get("text") orelse return error.MissingText;
+
+        const txt = try concat_string_array(gpa, txt_array);
+
+        try parser.parse(gpa, txt, error_str, dst_state, "", "", "normal");
+    }
+
+    fn get_connector_map(gpa: Allocator, src: Value) !std.StringHashMap([]const u8) {
         const connectors = src.object.get("connectors") orelse return error.MissingConnectors;
         var conn_map: std.StringHashMap([]const u8) = .init(gpa);
         var it = connectors.object.iterator();
@@ -132,11 +147,75 @@ pub const IR = struct {
             try conn_map.put(name, parent);
         }
 
+        return conn_map;
+    }
+
+    fn find_exit_path(self: *IR, gpa: Allocator, start_id: []const u8) !std.ArrayList([]const u8) {
+        var result: std.ArrayList([]const u8) = try .initCapacity(gpa, 8);
+        const states = self.data.object.get("states").?;
+        var state_id = start_id;
+
+        while (states.object.get(state_id)) |state| {
+            try result.append(gpa, state_id);
+            const parent = state.object.get("parent") orelse break;
+            state_id = parent.string;
+        }
+
+        return result;
+    }
+
+    fn find_lca(self: *IR, gpa: Allocator, state_a_id: []const u8, state_b_id: []const u8) !?[]const u8 {
+        var a_exit = try self.find_exit_path(gpa, state_a_id);
+        var b_exit = try self.find_exit_path(gpa, state_b_id);
+
+        var lca: ?[]const u8 = null;
+
+        while (a_exit.items.len > 0 and b_exit.items.len > 0) {
+            const a = a_exit.pop().?;
+            const b = b_exit.pop().?;
+            if (std.mem.eql(u8, a, b)) lca = a;
+        }
+
+        return lca;
+    }
+
+    fn add_exit_funcs(self: *IR, start_id: []const u8, lca: []const u8, list: *Value) !void {
+        const states = self.data.object.get("states").?;
+        var state_id = start_id;
+
+        while (states.object.get(state_id)) |state| {
+            const exit_sig = IR.get_exit_sig(state);
+            try IR.copy_signal_funcs(exit_sig, list);
+            const parent = state.object.get("parent") orelse break;
+            state_id = parent.string;
+            if (std.mem.eql(u8, lca, state_id)) break;
+        }
+    }
+
+    fn add_entry_funcs(self: *IR, gpa: Allocator, target_id: []const u8, lca: []const u8, list: *Value) !void {
+        const states = self.data.object.get("states").?;
+        var exit_path = try self.find_exit_path(gpa, target_id);
+
+        // Remove all entries including and above the LCA
+        while (exit_path.pop()) |state_id| {
+            if (std.mem.eql(u8, lca, state_id)) break;
+        }
+
+        while (exit_path.pop()) |state_id| {
+            const state = states.object.get(state_id).?;
+            const entry_sig = IR.get_entry_sig(state);
+            try IR.copy_signal_funcs(entry_sig, list);
+        }
+    }
+
+    fn add_transitions_to_states(self: *IR, gpa: Allocator, src: Value) !void {
+        const conn_map = try IR.get_connector_map(gpa, src);
+
         const states = self.data.object.get("states").?;
         const src_states = src.object.get("states").?;
 
         const transitions = src.object.get("transitions") orelse return error.MissingTransitions;
-        it = transitions.object.iterator();
+        var it = transitions.object.iterator();
 
         var error_str: []const u8 = "";
 
@@ -150,6 +229,8 @@ pub const IR = struct {
             const target_title = target_state.object.get("title").?.string;
             const parent_state_id = conn_map.get(start).?;
 
+            // Initial states are not copied, so if the parent is not in the list,
+            // it must be an initial transition.
             if (states.object.getPtr(parent_state_id)) |parent_state| {
                 const label = tr.object.get("label").?.string;
 
@@ -158,17 +239,82 @@ pub const IR = struct {
                     return err;
                 };
             } else {
-                const src_parent = src_states.object.get(parent_state_id).?;
-                const parent_type = src_parent.object.get("type").?.string;
-                if (std.mem.eql(u8, "initial", parent_type)) {
-                    const parent_id = src_parent.object.get("parent").?.string;
-                    const dst_parent = states.object.get(parent_id).?;
-                    const parent_sys_signals = dst_parent.object.get("sys_signals").?;
-                    const parent_init = parent_sys_signals.object.getPtr("init").?;
-                    try parent_init.*.object.put(gpa, "target", .{ .string = target_state_id });
-                    try parent_init.*.object.put(gpa, "target_title", .{ .string = target_title });
-                }
+                try IR.add_initial_transition(gpa, parent_state_id, target_state_id, target_title, src_states, states);
             }
+        }
+    }
+
+    fn get_sys_sig(state: Value, sig: []const u8) Value {
+        const sys_signals = state.object.get("sys_signals").?;
+        return sys_signals.object.get(sig).?;
+    }
+
+    fn get_init_sig(state: Value) Value {
+        return IR.get_sys_sig(state, "init");
+    }
+
+    fn get_entry_sig(state: Value) Value {
+        return IR.get_sys_sig(state, "entry");
+    }
+
+    fn get_exit_sig(state: Value) Value {
+        return IR.get_sys_sig(state, "exit");
+    }
+
+    fn copy_signal_funcs(sig: Value, list: *Value) !void {
+        const funcs = sig.object.get("funcs").?;
+
+        for (funcs.array.items) |func| {
+            try list.*.array.append(func);
+        }
+    }
+
+    fn get_init_funcs(
+        self: *IR,
+        state_id: []const u8,
+        func_list: *Value,
+    ) ![]const u8 {
+        const states = self.data.object.get("states").?;
+        const start_state = states.object.get(state_id).?;
+
+        var init_sig = IR.get_init_sig(start_state);
+        try IR.copy_signal_funcs(init_sig, func_list);
+        var next_state_id = init_sig.object.get("target").?.string;
+
+        var real_target_id = state_id;
+
+        while (states.object.get(next_state_id)) |state| {
+            real_target_id = next_state_id;
+            const entry_sig = IR.get_entry_sig(state);
+            try IR.copy_signal_funcs(entry_sig, func_list);
+
+            init_sig = IR.get_init_sig(state);
+            try IR.copy_signal_funcs(init_sig, func_list);
+            const target_state_id = init_sig.object.get("target").?;
+
+            next_state_id = target_state_id.string;
+        }
+
+        return real_target_id;
+    }
+
+    fn add_initial_transition(
+        gpa: Allocator,
+        parent_state_id: []const u8,
+        target_state_id: []const u8,
+        target_title: []const u8,
+        src_states: Value,
+        dst_states: Value,
+    ) !void {
+        const src_parent = src_states.object.get(parent_state_id).?;
+        const parent_type = src_parent.object.get("type").?.string;
+        if (std.mem.eql(u8, "initial", parent_type)) {
+            const parent_id = src_parent.object.get("parent").?.string;
+            const dst_parent = dst_states.object.get(parent_id).?;
+            const parent_sys_signals = dst_parent.object.get("sys_signals").?;
+            const parent_init = parent_sys_signals.object.getPtr("init").?;
+            try parent_init.*.object.put(gpa, "target", .{ .string = target_state_id });
+            try parent_init.*.object.put(gpa, "target_title", .{ .string = target_title });
         }
     }
 
@@ -185,6 +331,41 @@ pub const IR = struct {
         try self.copy_states(allocator, states);
 
         try self.add_transitions_to_states(allocator, data);
+
+        try self.expand_transitions(allocator);
+    }
+
+    fn expand_transitions(self: *IR, gpa: Allocator) !void {
+        const states = self.data.object.get("states").?;
+        var state_it = states.object.iterator();
+
+        while (state_it.next()) |state_entry| {
+            const state_id = state_entry.key_ptr.*;
+            const state = state_entry.value_ptr.*;
+            const signals = state.object.get("signals").?;
+            var sig_it = signals.object.iterator();
+            while (sig_it.next()) |sig_entry| {
+                const signal = sig_entry.value_ptr.*;
+                const guards = signal.object.get("guards").?;
+                var guard_it = guards.object.iterator();
+                while (guard_it.next()) |guard_entry| {
+                    const guard = guard_entry.value_ptr;
+                    const target_id = guard.object.get("target").?.string;
+                    if (target_id.len == 0) continue;
+
+                    const funcs = guard.*.object.getPtr("funcs").?;
+                    const lca = try self.find_lca(gpa, state_id, target_id) orelse return error.NoLCA;
+                    try self.add_exit_funcs(state_id, lca, funcs);
+                    try self.add_entry_funcs(gpa, target_id, lca, funcs);
+                    const real_target_id = try self.get_init_funcs(target_id, funcs);
+                    const real_target = states.object.get(real_target_id).?;
+                    const real_target_title = real_target.object.get("title").?;
+                    try guard.*.object.put(gpa, "target", .{ .string = real_target_id });
+                    try guard.*.object.put(gpa, "target_title", real_target_title);
+                    try guard.*.object.put(gpa, "lca", .{ .string = lca });
+                }
+            }
+        }
     }
 
     pub fn write(self: *IR, io: std.Io, path: []const u8) !void {
@@ -220,4 +401,16 @@ test "codegen: 1" {
     try ir.process(gpa, json.value);
 
     try ir.write(std.testing.io, "d:\\test\\zig\\zhsm\\junk\\gen.json");
+
+    var funcs: Value = .{ .array = .init(gpa) };
+
+    const lca = try ir.find_lca(gpa, "state_0", "state_5") orelse return error.NoLCA;
+    try ir.add_exit_funcs("state_0", lca, &funcs);
+    try ir.add_entry_funcs(gpa, "state_5", lca, &funcs);
+    _ = try ir.get_init_funcs("state_5", &funcs);
+
+    std.debug.print("A --> E\n", .{});
+    for (funcs.array.items) |item| {
+        std.debug.print("{s}({s})\n", .{ item.array.items[0].string, item.array.items[1].string });
+    }
 }
