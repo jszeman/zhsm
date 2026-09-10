@@ -184,6 +184,7 @@ pub fn parse(
                     state = .sys_signal;
                 },
                 .VOID => {},
+                .EOL => {},
                 else => {
                     if (error_str != null) {
                         error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
@@ -336,6 +337,12 @@ pub fn parse(
             },
             .expect_slash => switch (token.format) {
                 .COMMENT => continue,
+
+                .EOL => {
+                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, false, target, target_title);
+                    guard_neg = false;
+                    state = .start;
+                },
 
                 .SLASH => {
                     guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, false, target, target_title);

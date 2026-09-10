@@ -8,8 +8,8 @@
           "guard_param": "guard_param1",
           "guard_neg": false,
           "extend_super": false,
-          "target": "",
-          "target_title": "",
+          "target": "state_0",
+          "target_title": "C",
           "lca": "",
           "funcs": [
             [
@@ -28,8 +28,8 @@
           "guard_param": "",
           "guard_neg": false,
           "extend_super": false,
-          "target": "",
-          "target_title": "",
+          "target": "state_0",
+          "target_title": "C",
           "lca": "",
           "funcs": [
             [
@@ -43,8 +43,8 @@
           "guard_param": "s3g_param",
           "guard_neg": false,
           "extend_super": true,
-          "target": "",
-          "target_title": "",
+          "target": "state_0",
+          "target_title": "C",
           "lca": "",
           "funcs": [
             [
@@ -63,8 +63,8 @@
           "guard_param": "",
           "guard_neg": false,
           "extend_super": false,
-          "target": "",
-          "target_title": "",
+          "target": "state_0",
+          "target_title": "C",
           "lca": "",
           "funcs": [
             [
@@ -79,6 +79,21 @@
         }
       }
     },
+    "": {
+      "name": "",
+      "guards": {
+        "nosig_guard(\"nosig\")": {
+          "guard_func": "nosig_guard",
+          "guard_param": "\"nosig\"",
+          "guard_neg": false,
+          "extend_super": false,
+          "target": "state_0",
+          "target_title": "C",
+          "lca": "",
+          "funcs": []
+        }
+      }
+    },
     "SIG2": {
       "name": "SIG2",
       "guards": {}
@@ -89,12 +104,14 @@
       "funcs": [],
       "target": "",
       "target_title": "",
-      "lca": ""},
+      "lca": ""
+    },
     "exit": {
       "funcs": [],
       "target": "",
       "target_title": "",
-      "lca": ""},
+      "lca": ""
+    },
     "init": {
       "funcs": [],
       "target": "",
