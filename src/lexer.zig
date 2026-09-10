@@ -40,6 +40,7 @@ pub const TokenFormat = enum {
     ENTRY,
     EXIT,
     INIT,
+    EOL,
     VOID};
 // zig fmt: on
 
@@ -164,6 +165,11 @@ pub fn lexer(gpa: Allocator, txt: []const u8, error_str: ?*[]const u8) !std.Arra
             .START => switch (c) {
                 ' ', '\t' => {},
                 '\n' => {
+                    token.start(.EOL, row, col);
+                    token.slice = txt[i .. i + 1];
+                    try tokens.append(gpa, token);
+                    token.start(.START, row, col);
+
                     row += 1;
                     col = 0;
                     continue :loop; // Continue here to prevent increasing col
@@ -351,11 +357,12 @@ test "lexer comment" {
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.COMMENT, " comment", 0, 0, t.items[0]);
-    try expectEqualTokens(.ID, "SIGNAL", 1, 0, t.items[1]);
-    try expectEqualTokens(.SLASH, "/", 1, 6, t.items[2]);
-    try expectEqualTokens(.ID, "func", 1, 8, t.items[3]);
-    try expectEqualTokens(.PARAM, "", 1, 13, t.items[4]);
-    try expectEqualTokens(.COMMENT, " comment", 1, 15, t.items[5]);
+    try expectEqualTokens(.EOL, "\n", 0, 10, t.items[1]);
+    try expectEqualTokens(.ID, "SIGNAL", 1, 0, t.items[2]);
+    try expectEqualTokens(.SLASH, "/", 1, 6, t.items[3]);
+    try expectEqualTokens(.ID, "func", 1, 8, t.items[4]);
+    try expectEqualTokens(.PARAM, "", 1, 13, t.items[5]);
+    try expectEqualTokens(.COMMENT, " comment", 1, 15, t.items[6]);
 }
 
 test "lexer curly" {
@@ -363,14 +370,15 @@ test "lexer curly" {
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.COMMENT, " comment", 0, 0, t.items[0]);
-    try expectEqualTokens(.ID, "SIGNAL", 1, 0, t.items[1]);
-    try expectEqualTokens(.SLASH, "/", 1, 6, t.items[2]);
-    try expectEqualTokens(.LCURLY, "{", 1, 8, t.items[3]);
-    try expectEqualTokens(.ID, "func1", 1, 9, t.items[4]);
-    try expectEqualTokens(.PARAM, "", 1, 15, t.items[5]);
-    try expectEqualTokens(.ID, "func2", 1, 17, t.items[6]);
-    try expectEqualTokens(.PARAM, "", 1, 23, t.items[7]);
-    try expectEqualTokens(.RCURLY, "}", 1, 24, t.items[8]);
+    try expectEqualTokens(.EOL, "\n", 0, 10, t.items[1]);
+    try expectEqualTokens(.ID, "SIGNAL", 1, 0, t.items[2]);
+    try expectEqualTokens(.SLASH, "/", 1, 6, t.items[3]);
+    try expectEqualTokens(.LCURLY, "{", 1, 8, t.items[4]);
+    try expectEqualTokens(.ID, "func1", 1, 9, t.items[5]);
+    try expectEqualTokens(.PARAM, "", 1, 15, t.items[6]);
+    try expectEqualTokens(.ID, "func2", 1, 17, t.items[7]);
+    try expectEqualTokens(.PARAM, "", 1, 23, t.items[8]);
+    try expectEqualTokens(.RCURLY, "}", 1, 24, t.items[9]);
 }
 
 test "lexer /+" {
@@ -388,8 +396,8 @@ test "lexer keywords" {
     defer t.deinit(std.testing.allocator);
 
     try expectEqualTokens(.ENTRY, "entry", 0, 0, t.items[0]);
-    try expectEqualTokens(.EXIT, "exit", 1, 0, t.items[4]);
-    try expectEqualTokens(.INIT, "init", 2, 0, t.items[8]);
+    try expectEqualTokens(.EXIT, "exit", 1, 0, t.items[5]);
+    try expectEqualTokens(.INIT, "init", 2, 0, t.items[10]);
 }
 
 test "lexer param error" {
