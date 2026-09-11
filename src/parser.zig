@@ -101,6 +101,8 @@ fn add_signal_to_state(
 ) !*Value {
     if (state.* != .object) return error.NotAnObject;
 
+    if (signal.slice.len == 0) return state;
+
     var grp_name: []const u8 = "signals";
     if ((signal.format == .ENTRY) or
         (signal.format == .EXIT) or
@@ -338,7 +340,7 @@ pub fn parse(
             .expect_slash => switch (token.format) {
                 .COMMENT => continue,
 
-                .EOL => {
+                .EOL, .VOID => {
                     guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, false, target, target_title);
                     guard_neg = false;
                     state = .start;
@@ -355,7 +357,6 @@ pub fn parse(
                     guard_neg = false;
                     state = .handler;
                 },
-                .VOID => {},
                 else => {
                     if (error_str != null) {
                         error_str.?.* = try lexer.error_desc(gpa, txt, "Expected /", token.row, token.col);
@@ -566,4 +567,21 @@ test "parser: 2" {
         std.debug.print("{s}\n", .{error_str});
         return err;
     };
+}
+
+test "parser: 3" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const gpa = arena.allocator();
+
+    var state = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{})).value;
+
+    var error_str: []const u8 = "";
+
+    parse(gpa, "[timeout(3)]", &error_str, &state, "state_0", "C", "normal") catch |err| {
+        std.debug.print("{s}\n", .{error_str});
+        return err;
+    };
+    try write(state, std.testing.io, "d:\\test\\zig\\zhsm\\junk\\parser_test3.json");
 }

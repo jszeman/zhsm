@@ -96,7 +96,18 @@
     },
     "SIG2": {
       "name": "SIG2",
-      "guards": {}
+      "guards": {
+        "guard2()": {
+          "guard_func": "guard2",
+          "guard_param": "",
+          "guard_neg": true,
+          "extend_super": false,
+          "target": "state_0",
+          "target_title": "C",
+          "lca": "",
+          "funcs": []
+        }
+      }
     }
   },
   "sys_signals": {
