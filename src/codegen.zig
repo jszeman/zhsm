@@ -333,6 +333,8 @@ pub const IR = struct {
         try self.add_transitions_to_states(allocator, data);
 
         try self.expand_transitions(allocator);
+
+        try self.add_top_init_functions(allocator);
     }
 
     fn expand_transitions(self: *IR, gpa: Allocator) !void {
@@ -366,6 +368,18 @@ pub const IR = struct {
                 }
             }
         }
+    }
+
+    fn add_top_init_functions(self: *IR, gpa: Allocator) !void {
+        const states = self.data.object.get("states").?;
+        const top: Value = states.object.get("__top__").?;
+        var init_sig = IR.get_init_sig(top);
+        const funcs = init_sig.object.getPtr("funcs").?;
+        const target = try self.get_init_funcs("__top__", funcs);
+        const target_state = states.object.get(target).?;
+        const target_title = target_state.object.get("title").?;
+        try init_sig.object.put(gpa, "target", .{ .string = target });
+        try init_sig.object.put(gpa, "target_title", target_title);
     }
 
     pub fn write(self: *IR, io: std.Io, path: []const u8) !void {
