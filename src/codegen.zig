@@ -124,8 +124,16 @@ pub const IR = struct {
 
         try dst_states.*.object.put(gpa, name, try IR.empty_state(gpa));
         const dst_state = dst_states.*.object.getPtr(name).?;
-        try dst_state.*.object.put(gpa, "title", src_state.object.get("title").?);
+        const title = src_state.object.get("title").?;
+        var title_str = title.string;
+        var state_type_str: []const u8 = "normal";
+        if (std.mem.endsWith(u8, title_str, "()")) {
+            state_type_str = "call";
+            title_str.len -= 2;
+        }
+        try dst_state.*.object.put(gpa, "title", .{ .string = title_str });
         try dst_state.*.object.put(gpa, "parent", src_state.object.get("parent").?);
+        try dst_state.*.object.put(gpa, "type", .{ .string = state_type_str });
 
         const txt_array = src_state.object.get("text") orelse return error.MissingText;
 
@@ -336,6 +344,10 @@ pub const IR = struct {
 
         try self.add_top_init_functions(allocator);
     }
+
+    /// Go through the state tree starting from __top__ and add event handlers
+    /// from parents to children.
+    fn flatten(self: *IR, gpa: Allocator, src_states: Value) !void {}
 
     fn expand_transitions(self: *IR, gpa: Allocator) !void {
         const states = self.data.object.get("states").?;
