@@ -343,11 +343,112 @@ pub const IR = struct {
         try self.expand_transitions(allocator);
 
         try self.add_top_init_functions(allocator);
+
+        try self.add_children_to_states();
+
+        try self.flatten(allocator);
+
+        try self.remove_complex_states(allocator);
+    }
+
+    fn remove_complex_states(self: *IR, gpa: Allocator) !void {
+        var states = self.data.object.getPtr("states").?;
+        const state_ids = try gpa.dupe([]const u8, states.object.keys());
+
+        for (state_ids) |state_id| {
+            if (std.mem.eql(u8, "__top__", state_id)) continue;
+
+            const state = states.object.get(state_id).?;
+            const children = state.object.get("children").?;
+            if (children.array.items.len > 0) {
+                _ = states.object.swapRemove(state_id);
+            }
+        }
+    }
+
+    fn add_child(self: *IR, parent_id: []const u8, child_id: []const u8) !void {
+        const states = self.data.object.get("states").?;
+        const parent = states.object.get(parent_id) orelse return;
+        var children = parent.object.getPtr("children").?;
+        try children.array.append(.{ .string = child_id });
+    }
+
+    fn add_children_to_states(self: *IR) !void {
+        const states = self.data.object.get("states").?;
+        var state_it = states.object.iterator();
+
+        while (state_it.next()) |state_entry| {
+            const state_id = state_entry.key_ptr.*;
+            const state = state_entry.value_ptr.*;
+            const parent_id = state.object.get("parent").?.string;
+            try self.add_child(parent_id, state_id);
+        }
+    }
+
+    fn merge_signals(gpa: Allocator, src_sig: Value, dst_sig: *Value) !void {
+        var guards_it = src_sig.object.iterator();
+
+        while (guards_it.next()) |entry| {
+            const guard_name = entry.key_ptr.*;
+            const guard = entry.value_ptr.*;
+
+            if (dst_sig.*.object.contains(guard_name)) continue;
+
+            try dst_sig.object.put(gpa, guard_name, guard);
+        }
+    }
+
+    fn add_handlers_to_child(gpa: Allocator, parent: Value, child: Value) !void {
+        const parent_signals = parent.object.get("signals").?;
+        var parent_signals_it = parent_signals.object.iterator();
+        const child_signals = child.object.getPtr("signals").?;
+
+        while (parent_signals_it.next()) |entry| {
+            const sig_name = entry.key_ptr.*;
+            const sig = entry.value_ptr.*;
+            //std.debug.print("    Signal: {s}\n", .{sig_name});
+
+            if (!child_signals.*.object.contains(sig_name)) {
+                try child_signals.*.object.put(gpa, sig_name, sig);
+            } else {
+                const child_sig = child_signals.*.object.getPtr(sig_name).?;
+                try IR.merge_signals(gpa, sig, child_sig);
+            }
+        }
+
+        const parent_guards = parent.object.get("guards").?;
+        var parent_guards_it = parent_guards.object.iterator();
+        const child_guards = child.object.getPtr("guards").?;
+
+        while (parent_guards_it.next()) |entry| {
+            const guard_name = entry.key_ptr.*;
+            const guard = entry.value_ptr.*;
+            //std.debug.print("    Guard: {s}\n", .{guard_name});
+
+            if (child_guards.*.object.contains(guard_name)) continue;
+
+            try child_guards.object.put(gpa, guard_name, guard);
+        }
+    }
+
+    fn add_handlers_to_children(self: *IR, gpa: Allocator, state: Value) !void {
+        const states = self.data.object.get("states").?;
+        const children = state.object.get("children").?;
+        for (children.array.items) |child_id| {
+            //std.debug.print("Add handlers to child: {s}\n", .{child_id.string});
+            const child = states.object.get(child_id.string).?;
+            try IR.add_handlers_to_child(gpa, state, child);
+            try self.add_handlers_to_children(gpa, child);
+        }
     }
 
     /// Go through the state tree starting from __top__ and add event handlers
     /// from parents to children.
-    fn flatten(self: *IR, gpa: Allocator, src_states: Value) !void {}
+    fn flatten(self: *IR, gpa: Allocator) !void {
+        const states = self.data.object.get("states").?;
+        const top = states.object.get("__top__").?;
+        try self.add_handlers_to_children(gpa, top);
+    }
 
     fn expand_transitions(self: *IR, gpa: Allocator) !void {
         const states = self.data.object.get("states").?;
