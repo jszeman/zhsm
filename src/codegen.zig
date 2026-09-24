@@ -346,9 +346,49 @@ pub const IR = struct {
 
         try self.add_children_to_states();
 
+        try self.add_target_types_to_guards(allocator);
+
         try self.flatten(allocator);
 
         try self.remove_complex_states(allocator);
+    }
+
+    fn add_target_type_to_guard(gpa: Allocator, guard: *Value, states: Value) !void {
+        const target_id = guard.*.object.get("target").?.string;
+
+        if (target_id.len == 0) return;
+
+        const target_state = states.object.get(target_id).?;
+        const target_type = target_state.object.get("type").?;
+
+        try guard.*.object.put(gpa, "target_type", target_type);
+    }
+
+    fn add_target_types_to_guards(self: *IR, gpa: Allocator) !void {
+        const states = self.data.object.get("states").?;
+        var state_it = states.object.iterator();
+
+        while (state_it.next()) |state_entry| {
+            const state = state_entry.value_ptr.*;
+            const signals = state.object.get("signals").?;
+            var sig_it = signals.object.iterator();
+            while (sig_it.next()) |sig_entry| {
+                const signal = sig_entry.value_ptr.*;
+                const guards = signal.object.get("guards").?;
+                var guard_it = guards.object.iterator();
+                while (guard_it.next()) |guard_entry| {
+                    const guard = guard_entry.value_ptr;
+                    try IR.add_target_type_to_guard(gpa, guard, states);
+                }
+            }
+
+            const guards = state.object.get("guards").?;
+            var guard_it = guards.object.iterator();
+            while (guard_it.next()) |guard_entry| {
+                const guard = guard_entry.value_ptr;
+                try IR.add_target_type_to_guard(gpa, guard, states);
+            }
+        }
     }
 
     fn remove_complex_states(self: *IR, gpa: Allocator) !void {
@@ -360,7 +400,10 @@ pub const IR = struct {
 
             const state = states.object.get(state_id).?;
             const children = state.object.get("children").?;
-            if (children.array.items.len > 0) {
+            const state_type = state.object.get("type").?.string;
+            if ((children.array.items.len > 0) or
+                (std.mem.eql(u8, "call", state_type)))
+            {
                 _ = states.object.swapRemove(state_id);
             }
         }
@@ -528,16 +571,4 @@ test "codegen: 1" {
     try ir.process(gpa, json.value);
 
     try ir.write(std.testing.io, "d:\\test\\zig\\zhsm\\junk\\gen.json");
-
-    var funcs: Value = .{ .array = .init(gpa) };
-
-    const lca = try ir.find_lca(gpa, "state_0", "state_5") orelse return error.NoLCA;
-    try ir.add_exit_funcs("state_0", lca, &funcs);
-    try ir.add_entry_funcs(gpa, "state_5", lca, &funcs);
-    _ = try ir.get_init_funcs("state_5", &funcs);
-
-    std.debug.print("A --> E\n", .{});
-    for (funcs.array.items) |item| {
-        std.debug.print("{s}({s})\n", .{ item.array.items[0].string, item.array.items[1].string });
-    }
 }
