@@ -138,9 +138,9 @@ pub fn build(b: *std.Build) void {
     // A top level step for running all tests. dependOn can be called multiple
     // times and since the two run steps do not depend on one another, this will
     // make the two of them run in parallel.
-    const test_step = b.step("test", "Run tests");
-    test_step.dependOn(&run_mod_tests.step);
-    test_step.dependOn(&run_exe_tests.step);
+    // const test_step = b.step("test", "Run tests");
+    // test_step.dependOn(&run_mod_tests.step);
+    // test_step.dependOn(&run_exe_tests.step);
 
     // Just like flags, top level steps are also listed in the `--help` menu.
     //
@@ -153,4 +153,46 @@ pub fn build(b: *std.Build) void {
     //
     // Lastly, the Zig build system is relatively simple and self-contained,
     // and reading its source code will allow you to master it.
+
+    const vibe_jinja = b.dependency("vibe_jinja", .{
+        .target = target,
+        .optimize = optimize,
+    });
+
+    // const run_codegen_tests = b.addRunArtifact(codegen_tests);
+    // test_step.dependOn(&run_codegen_tests.step);
+
+    const codegen_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/codegen.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{
+                    .name = "vibe_jinja",
+                    .module = vibe_jinja.module("vibe_jinja"),
+                },
+            },
+        }),
+    });
+
+    const run_codegen_tests = b.addRunArtifact(codegen_tests);
+
+    var test_mod_step = b.step("test-mod", "Test the zgui module");
+    test_mod_step.dependOn(&run_mod_tests.step);
+
+    var test_exe_step = b.step("test-exe", "Test the executable");
+    test_exe_step.dependOn(&run_exe_tests.step);
+
+    var test_codegen_step = b.step("test-codegen", "Test codegen.zig");
+    test_codegen_step.dependOn(&run_codegen_tests.step);
+
+    var test_step = b.step("test", "Run all tests");
+    test_step.dependOn(test_mod_step);
+    test_step.dependOn(test_exe_step);
+    test_step.dependOn(test_codegen_step);
+
+    exe.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
+    mod_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
+    exe_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
 }

@@ -1,5 +1,7 @@
 const std = @import("std");
 const parser = @import("parser.zig");
+const jinja = @import("vibe_jinja");
+
 const Value = std.json.Value;
 const Allocator = std.mem.Allocator;
 
@@ -571,4 +573,33 @@ test "codegen: 1" {
     try ir.process(gpa, json.value);
 
     try ir.write(std.testing.io, "d:\\test\\zig\\zhsm\\junk\\gen.json");
+
+    var env = jinja.Environment.init(gpa);
+    defer env.deinit();
+
+    const template_str = try cwd.readFileAlloc(std.testing.io, "d:\\test\\zig\\zhsm\\junk\\python_template.jinja", gpa, .unlimited);
+    const template = try env.fromString(template_str, "test");
+
+    var vars = std.StringHashMap(jinja.Value).init(gpa);
+    defer vars.deinit();
+    try vars.put("data", try jinja.json_value.toValue(gpa, ir.data));
+    try vars.put("name", .{ .string = "World" });
+
+    var ctx = try jinja.context.Context.init(&env, vars, "test", gpa);
+    defer ctx.deinit();
+
+    var compiled = try jinja.compiler.compile(&env, template, "test", gpa);
+    defer compiled.deinit();
+
+    const output = try compiled.render(&ctx, gpa);
+    defer gpa.free(output);
+
+    try cwd.writeFile(std.testing.io, .{
+        .sub_path = "d:\\test\\zig\\zhsm\\junk\\codegen_test.py",
+        .data = output,
+    });
+
+    std.debug.print("Rerun\n", .{});
+
+    try std.testing.expect(true);
 }

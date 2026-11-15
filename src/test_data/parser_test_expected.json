@@ -79,21 +79,6 @@
         }
       }
     },
-    "": {
-      "name": "",
-      "guards": {
-        "nosig_guard(\"nosig\")": {
-          "guard_func": "nosig_guard",
-          "guard_param": "\"nosig\"",
-          "guard_neg": false,
-          "extend_super": false,
-          "target": "state_0",
-          "target_title": "C",
-          "lca": "",
-          "funcs": []
-        }
-      }
-    },
     "SIG2": {
       "name": "SIG2",
       "guards": {
@@ -130,7 +115,18 @@
       "lca": ""
     }
   },
-  "guards": {},
+  "guards": {
+    "nosig_guard(\"nosig\")": {
+      "guard_func": "nosig_guard",
+      "guard_param": "\"nosig\"",
+      "guard_neg": false,
+      "extend_super": false,
+      "target": "state_0",
+      "target_title": "C",
+      "lca": "",
+      "funcs": []
+    }
+  },
   "parent": "",
   "children": [],
   "title": "",

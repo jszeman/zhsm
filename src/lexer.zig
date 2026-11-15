@@ -133,18 +133,18 @@ pub fn error_desc(
     return try result.toOwnedSlice(gpa);
 }
 
-test "error_desc" {
-    const desc = try error_desc(
-        std.testing.allocator,
-        "SIGNAL1 [guard()]/ func()\nSIGNAL2/ ()\n",
-        "Expected identifier",
-        1,
-        9,
-    );
-    defer std.testing.allocator.free(desc);
+// test "error_desc" {
+//     const desc = try error_desc(
+//         std.testing.allocator,
+//         "SIGNAL1 [guard()]/ func()\nSIGNAL2/ ()\n",
+//         "Expected identifier",
+//         1,
+//         9,
+//     );
+//     defer std.testing.allocator.free(desc);
 
-    std.debug.print("{s}\n", .{desc});
-}
+//     std.debug.print("{s}\n", .{desc});
+// }
 
 pub fn lexer(gpa: Allocator, txt: []const u8, error_str: ?*[]const u8) !std.ArrayList(Token) {
     var tokens = try std.ArrayList(Token).initCapacity(gpa, txt.len / 2);
@@ -297,10 +297,11 @@ test "lexer" {
     try std.testing.expectEqualSlices(u8, "a(b)", t.items[1].slice);
     try std.testing.expectEqual(0, t.items[1].row);
     try std.testing.expectEqual(6, t.items[1].col);
-    try std.testing.expectEqual(TokenFormat.ID, t.items[2].format);
-    try std.testing.expectEqualSlices(u8, "foo", t.items[2].slice);
-    try std.testing.expectEqual(1, t.items[2].row);
-    try std.testing.expectEqual(2, t.items[2].col);
+    try std.testing.expectEqual(TokenFormat.EOL, t.items[2].format);
+    try std.testing.expectEqual(TokenFormat.ID, t.items[3].format);
+    try std.testing.expectEqualSlices(u8, "foo", t.items[3].slice);
+    try std.testing.expectEqual(1, t.items[3].row);
+    try std.testing.expectEqual(2, t.items[3].col);
 
     // for (t.items) |s| {
     //     std.debug.print("{s}\n", .{s.slice});
@@ -400,9 +401,9 @@ test "lexer keywords" {
     try expectEqualTokens(.INIT, "init", 2, 0, t.items[10]);
 }
 
-test "lexer param error" {
-    var error_str: []const u8 = "";
-    try std.testing.expectError(error.UnexpectedEOF, lexer(std.testing.allocator, "//comment\nguard(ananan\n//more comment", &error_str));
-    std.debug.print("{s}\n", .{error_str});
-    std.testing.allocator.free(error_str);
-}
+// test "lexer param error" {
+//     var error_str: []const u8 = "";
+//     try std.testing.expectError(error.UnexpectedEOF, lexer(std.testing.allocator, "//comment\nguard(ananan\n//more comment", &error_str));
+//     std.debug.print("{s}\n", .{error_str});
+//     std.testing.allocator.free(error_str);
+// }

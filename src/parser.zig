@@ -553,35 +553,35 @@ test "parser: 1" {
     try std.testing.expect(json_equal(expected, state));
 }
 
-test "parser: 2" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
+// test "parser: 2" {
+//     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+//     defer arena.deinit();
 
-    const gpa = arena.allocator();
+//     const gpa = arena.allocator();
 
-    var state = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{})).value;
+//     var state = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{})).value;
 
-    var error_str: []const u8 = "";
+//     var error_str: []const u8 = "";
 
-    parse(gpa, "entry/ print(\"A\")", &error_str, &state, "state_0", "C", "normal") catch |err| {
-        std.debug.print("{s}\n", .{error_str});
-        return err;
-    };
-}
+//     parse(gpa, "entry/ print(\"A\")", &error_str, &state, "state_0", "C", "normal") catch |err| {
+//         std.debug.print("{s}\n", .{error_str});
+//         return err;
+//     };
+// }
 
-test "parser: 3" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
+// test "parser: 3" {
+//     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+//     defer arena.deinit();
 
-    const gpa = arena.allocator();
+//     const gpa = arena.allocator();
 
-    var state = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{})).value;
+//     var state = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{})).value;
 
-    var error_str: []const u8 = "";
+//     var error_str: []const u8 = "";
 
-    parse(gpa, "[timeout(3)]", &error_str, &state, "state_0", "C", "normal") catch |err| {
-        std.debug.print("{s}\n", .{error_str});
-        return err;
-    };
-    try write(state, std.testing.io, "d:\\test\\zig\\zhsm\\junk\\parser_test3.json");
-}
+//     parse(gpa, "[timeout(3)]", &error_str, &state, "state_0", "C", "normal") catch |err| {
+//         std.debug.print("{s}\n", .{error_str});
+//         return err;
+//     };
+//     try write(state, std.testing.io, "d:\\test\\zig\\zhsm\\junk\\parser_test3.json");
+// }

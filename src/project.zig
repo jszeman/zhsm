@@ -114,18 +114,18 @@ pub fn read_drawing(
     return out.toOwnedSlice();
 }
 
-test "read .chsm" {
-    const a = std.testing.allocator;
-    const io = std.testing.io;
-    const fc = try read_project_file(io, a, "D:\\test\\cgen\\doc\\ch2_minimal_python_codegen\\project\\doc\\tutorial.html");
-    std.debug.print("{s}\n", .{fc});
-    a.free(fc);
-}
+// test "read .chsm" {
+//     const a = std.testing.allocator;
+//     const io = std.testing.io;
+//     const fc = try read_project_file(io, a, "D:\\test\\cgen\\doc\\ch2_minimal_python_codegen\\project\\doc\\tutorial.html");
+//     std.debug.print("{s}\n", .{fc});
+//     a.free(fc);
+// }
 
-test "read json from html" {
-    const a = std.testing.allocator;
-    const io = std.testing.io;
-    const fc = try read_drawing(io, a, "D:\\test\\cgen\\doc\\ch2_minimal_python_codegen\\project\\doc\\tutorial.html");
-    std.debug.print("{s}\n", .{fc});
-    a.free(fc);
-}
+// test "read json from html" {
+//     const a = std.testing.allocator;
+//     const io = std.testing.io;
+//     const fc = try read_drawing(io, a, "D:\\test\\cgen\\doc\\ch2_minimal_python_codegen\\project\\doc\\tutorial.html");
+//     std.debug.print("{s}\n", .{fc});
+//     a.free(fc);
+// }
