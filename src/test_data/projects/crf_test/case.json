@@ -1,0 +1,7 @@
+{
+  "entries": [
+    "tinc/chsm_test_machine.h",
+    "tinc/chsm_simple_machine.h",
+    "tinc/chsm_switch_case_machine.h"
+  ]
+}

@@ -5,3 +5,7 @@
 
 *.ico binary
 *.png binary
+
+# End-to-end project fixtures are compared byte for byte, including the
+# CRLF line endings of files the old generator inserted into.
+src/test_data/projects/** -text

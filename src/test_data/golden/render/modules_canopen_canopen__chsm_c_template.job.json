@@ -2,7 +2,7 @@
   "drawing": "golden/modules_canopen_canopen.drawing.json",
   "template": "chsm_c_template.jinja",
   "search_path": [
-    "templates/builtin",
+    "@builtin",
     "templates/modules"
   ],
   "template_params": {

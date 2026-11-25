@@ -2,7 +2,7 @@
   "drawing": "golden/ch5_refactor_switch_case_machine_main.drawing.json",
   "template": "main_sm.jinja",
   "search_path": [
-    "templates/builtin",
+    "@builtin",
     "templates/doc_ch5_refactor_switch_case_machine"
   ],
   "template_params": {},

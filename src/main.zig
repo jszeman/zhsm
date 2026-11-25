@@ -6,6 +6,11 @@ const log = std.log.scoped(.server);
 const ui = @import("ui.zig");
 const project = @import("project.zig");
 
+test {
+    _ = project;
+    _ = @import("templates.zig");
+}
+
 const LISTEN_ADDR = "0.0.0.0";
 const LISTEN_PORT = 8080;
 
@@ -130,18 +135,56 @@ fn handleCodegen(io: std.Io, gpa: std.mem.Allocator, req: *std.http.Server.Reque
     };
     defer parsed.deinit();
 
-    const generated = project.generate_code(io, arena, parsed.value) catch |err| {
+    const body = parsed.value;
+    const path = if (body == .object) body.object.get("path") else null;
+    const drawing = if (body == .object) body.object.get("data") else null;
+    if (path == null or path.? != .string or drawing == null) {
+        try req.respond("400 Bad Request: expected {\"path\": ..., \"data\": ...}", .{ .status = .bad_request });
+        return;
+    }
+
+    const report = runCodegen(io, arena, path.?.string, drawing.?) catch |err| {
         log.err("codegen failed: {t}", .{err});
         try req.respond("500 Internal Server Error: codegen failed", .{ .status = .internal_server_error });
         return;
     };
+    log.info("codegen for {s}:\n{s}", .{ path.?.string, report.text });
 
-    log.info("Generated json here: {s}\n", .{generated});
-
-    try req.respond(generated, .{
-        .status = .ok,
+    try req.respond(report.text, .{
+        .status = if (report.ok) .ok else .unprocessable_entity,
         .extra_headers = &.{.{ .name = "content-type", .value = "text/plain; charset=utf-8" }},
     });
+}
+
+const CodegenReport = struct {
+    ok: bool,
+    text: []const u8,
+};
+
+/// Run the jobs of the project of `path` with the drawing sent by the GUI
+/// and describe the outcome, one line per job.
+fn runCodegen(io: std.Io, arena: std.mem.Allocator, path: []const u8, drawing: std.json.Value) !CodegenReport {
+    var msg: []const u8 = "";
+    const prj = project.Project.load(io, arena, path, &msg) catch |err| switch (err) {
+        error.ProjectError => return .{ .ok = false, .text = msg },
+        else => return err,
+    };
+    const results = prj.generateFrom(io, arena, drawing, &msg) catch |err| switch (err) {
+        error.ProjectError => return .{ .ok = false, .text = msg },
+        else => return err,
+    };
+
+    var text: std.ArrayList(u8) = .empty;
+    var ok = true;
+    for (results) |r| {
+        if (r.err) |e| {
+            ok = false;
+            try text.print(arena, "FAILED {s}: {s}\n", .{ r.title, e });
+        } else {
+            try text.print(arena, "OK     {s}: {s}\n", .{ r.title, r.output_path });
+        }
+    }
+    return .{ .ok = ok, .text = text.items };
 }
 
 fn serveFile(io: Io, gpa: std.mem.Allocator, req: *std.http.Server.Request) !void {

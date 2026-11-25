@@ -231,6 +231,25 @@ pub fn build(b: *std.Build) void {
     };
     test_step.dependOn(test_render_step);
 
+    // End-to-end project tests: copy a project fixture, run its jobs and
+    // compare the generated files with the old Python generator's output.
+    const project_exe = b.addExecutable(.{
+        .name = "project_golden",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/project_golden.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "vibe_jinja", .module = vibe_jinja.module("vibe_jinja") },
+            },
+        }),
+    });
+    const test_project_step = b.step("test-project", "Run project fixtures end to end");
+    addProjectCases(b, project_exe, test_project_step) catch |err| {
+        std.debug.panic("failed to list project test cases: {t}", .{err});
+    };
+    test_step.dependOn(test_project_step);
+
     exe.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
     mod_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
     exe_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
@@ -286,6 +305,29 @@ fn addRenderCases(b: *std.Build, render_exe: *std.Build.Step.Compile, step: *std
         if (b.args) |args| run.addArgs(args);
         // Templates and drawings are read through the directory argument,
         // which the cache does not track, so always run.
+        run.has_side_effects = true;
+        run.expectExitCode(0);
+        step.dependOn(&run.step);
+    }
+}
+
+const projects_dir = "src/test_data/projects";
+
+/// Add one end-to-end run per project fixture directory.
+fn addProjectCases(b: *std.Build, project_exe: *std.Build.Step.Compile, step: *std.Build.Step) !void {
+    const io = b.graph.io;
+    var dir = try b.build_root.handle.openDir(io, projects_dir, .{ .iterate = true });
+    defer dir.close(io);
+
+    var it = dir.iterate();
+    while (try it.next(io)) |entry| {
+        if (entry.kind != .directory) continue;
+        const run = b.addRunArtifact(project_exe);
+        run.setName(b.fmt("project {s}", .{entry.name}));
+        run.addDirectoryArg(b.path(b.fmt("{s}/{s}", .{ projects_dir, entry.name })));
+        _ = run.addOutputDirectoryArg("work");
+        // The fixture is read through a directory argument, which the cache
+        // does not track, so always run.
         run.has_side_effects = true;
         run.expectExitCode(0);
         step.dependOn(&run.step);

@@ -2,7 +2,7 @@
   "drawing": "golden/crf_test_chsm_test_machine4.drawing.json",
   "template": "drawio.jinja",
   "search_path": [
-    "templates/builtin",
+    "@builtin",
     "templates/crf_test"
   ],
   "template_params": {

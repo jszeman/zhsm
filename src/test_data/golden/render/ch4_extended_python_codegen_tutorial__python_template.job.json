@@ -2,7 +2,7 @@
   "drawing": "golden/ch4_extended_python_codegen_tutorial.drawing.json",
   "template": "python_template.jinja",
   "search_path": [
-    "templates/builtin",
+    "@builtin",
     "templates/doc_ch4_extended_python_codegen"
   ],
   "template_params": {

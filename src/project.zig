@@ -1,112 +1,389 @@
+//! Projects and code generation jobs, compatible with the old Python
+//! generator (cgen/chsm_backend.py).
+//!
+//! A project starts from an entry file the user opens (a .h/.c file or the
+//! .html drawing). Its configuration is looked up in a `.chsm` directory in
+//! the entry file's directory or any parent:
+//!   1. `.chsm/<entry stem>.json`, searching all parents first, then
+//!   2. `.chsm/settings.json`.
+//! The configuration maps entry file names to a drawing and a list of jobs:
+//!
+//!     { "main.c": {
+//!         "drawing": "doc/main.html",
+//!         "jobs": [ { "title": "...", "output": "main.c",
+//!                     "template": "main_sm.jinja",
+//!                     "template_params": {...},
+//!                     "insert": {"start_mark": "...", "end_mark": "..."},
+//!                     "raw_data": false, "dump_ir": false } ] } }
+//!
+//! Paths are relative to the entry file's directory. Templates are searched
+//! in the built-in templates first, then in the `.chsm` directory.
+
 const std = @import("std");
 const Io = std.Io;
-const json = std.json;
 
 const codegen = @import("codegen.zig");
-const IR = codegen.IR;
+const render = @import("render.zig");
+const templates = @import("templates.zig");
 
-pub const project_error = error{ FileNotFound, DataNotFound };
+const Value = std.json.Value;
+const Allocator = std.mem.Allocator;
 
-// Find and read the content of the settings.json file in a .chsm directory
-// above the .html project path.
-fn read_project_file(io: std.Io, allocator: std.mem.Allocator, path: []const u8) ![]const u8 {
-    var arena = std.heap.ArenaAllocator.init(allocator);
-    defer arena.deinit();
-    const temp_allocator = arena.allocator();
+pub const Insert = struct {
+    start_mark: []const u8,
+    end_mark: []const u8,
+};
 
-    var d = path;
-    const cwd = Io.Dir.cwd();
-    while (std.fs.path.dirname(d)) |parent| {
-        d = parent;
-        const settings_path_elems: [3][]const u8 = .{ parent, ".chsm", "settings.json" };
-        const settings_path = try std.fs.path.join(temp_allocator, &settings_path_elems);
-        std.debug.print("{s}\n", .{settings_path});
-        return cwd.readFileAlloc(io, settings_path, allocator, .unlimited) catch {
-            continue;
+pub const Job = struct {
+    title: []const u8,
+    output: []const u8,
+    template: []const u8,
+    template_params: Value,
+    raw_data: bool = false,
+    dump_ir: bool = false,
+    insert: ?Insert = null,
+};
+
+pub const JobResult = struct {
+    title: []const u8,
+    /// Absolute path of the generated (or updated) file.
+    output_path: []const u8,
+    /// Null on success, otherwise what went wrong.
+    err: ?[]const u8 = null,
+};
+
+/// Errors of loading a project. `Project.load` puts a description into its
+/// `msg` argument.
+pub const LoadError = error{ProjectError} || Allocator.Error || Io.Cancelable;
+
+pub const Project = struct {
+    /// Absolute path of the file the project was opened with.
+    entry_path: []const u8,
+    /// The configuration file, null if none was found.
+    config_path: ?[]const u8,
+    /// The .html file with the drawing.
+    drawing_path: []const u8,
+    jobs: []const Job,
+
+    /// Load the project of `entry_path`. Allocations go to `gpa`, use an
+    /// arena. On error `msg` describes the problem.
+    pub fn load(io: Io, gpa: Allocator, entry_path: []const u8, msg: *[]const u8) LoadError!Project {
+        const cwd = Io.Dir.cwd();
+        const entry = cwd.realPathFileAlloc(io, entry_path, gpa) catch |err| switch (err) {
+            error.Canceled => return error.Canceled,
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return fail(gpa, msg, "cannot open {s}: {t}", .{ entry_path, err }),
         };
+        const entry_dir = std.fs.path.dirname(entry) orelse ".";
+
+        var project: Project = .{
+            .entry_path = entry,
+            .config_path = try findConfig(io, gpa, entry),
+            .drawing_path = entry,
+            .jobs = &.{},
+        };
+        const config_path = project.config_path orelse return project;
+
+        const config_src = cwd.readFileAlloc(io, config_path, gpa, .unlimited) catch |err| switch (err) {
+            error.Canceled => return error.Canceled,
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return fail(gpa, msg, "cannot read {s}: {t}", .{ config_path, err }),
+        };
+        const config = std.json.parseFromSliceLeaky(Value, gpa, config_src, .{}) catch |err|
+            return fail(gpa, msg, "invalid JSON in {s}: {t}", .{ config_path, err });
+        if (config != .object) return fail(gpa, msg, "{s}: expected an object", .{config_path});
+
+        const file_cfg = config.object.get(std.fs.path.basename(entry)) orelse return project;
+        if (file_cfg != .object) return fail(gpa, msg, "{s}: entry for {s} is not an object", .{ config_path, std.fs.path.basename(entry) });
+
+        if (file_cfg.object.get("drawing")) |drawing| {
+            if (drawing != .string) return fail(gpa, msg, "{s}: \"drawing\" must be a string", .{config_path});
+            project.drawing_path = try std.fs.path.resolve(gpa, &.{ entry_dir, drawing.string });
+        }
+
+        const jobs = file_cfg.object.get("jobs") orelse return project;
+        if (jobs != .array) return fail(gpa, msg, "{s}: \"jobs\" must be an array", .{config_path});
+
+        var list: std.ArrayList(Job) = .empty;
+        for (jobs.array.items, 0..) |job, i| {
+            try list.append(gpa, parseJob(gpa, job, msg) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.InvalidJob => return fail(gpa, msg, "{s}: job {d} of {s}: {s}", .{ config_path, i + 1, std.fs.path.basename(entry), msg.* }),
+            });
+        }
+        project.jobs = list.items;
+        return project;
     }
 
-    return project_error.FileNotFound;
+    /// Run all jobs with the drawing from the project's .html file.
+    pub fn generate(self: Project, io: Io, gpa: Allocator, msg: *[]const u8) ![]JobResult {
+        const drawing = readDrawing(io, gpa, self.drawing_path, msg) catch |err| switch (err) {
+            error.Canceled, error.OutOfMemory => |e| return e,
+            else => return error.ProjectError,
+        };
+        return self.generateFrom(io, gpa, drawing, msg);
+    }
+
+    /// Run all jobs with `drawing` (the drawing's JSON object), e.g. the
+    /// unsaved state from the GUI. A failing job does not stop the others.
+    pub fn generateFrom(self: Project, io: Io, gpa: Allocator, drawing: Value, msg: *[]const u8) ![]JobResult {
+        if (self.jobs.len == 0) {
+            return fail(gpa, msg, "no code generation jobs defined for {s}", .{std.fs.path.basename(self.entry_path)});
+        }
+
+        var input: Value = .{ .object = .empty };
+        try input.object.put(gpa, "data", drawing);
+
+        var ir = try codegen.IR.init(gpa);
+        ir.process(gpa, input) catch |err|
+            return fail(gpa, msg, "cannot process the drawing {s}: {t}", .{ self.drawing_path, err });
+
+        const results = try gpa.alloc(JobResult, self.jobs.len);
+        for (self.jobs, results) |job, *result| {
+            result.* = .{ .title = job.title, .output_path = try self.outputPath(gpa, job) };
+            var job_msg: []const u8 = "";
+            self.runJob(io, gpa, &ir, drawing, job, result.output_path, &job_msg) catch |err| {
+                result.err = if (job_msg.len > 0) job_msg else try std.fmt.allocPrint(gpa, "{t}", .{err});
+            };
+        }
+        return results;
+    }
+
+    fn outputPath(self: Project, gpa: Allocator, job: Job) ![]const u8 {
+        const entry_dir = std.fs.path.dirname(self.entry_path) orelse ".";
+        return std.fs.path.resolve(gpa, &.{ entry_dir, job.output });
+    }
+
+    fn runJob(
+        self: Project,
+        io: Io,
+        gpa: Allocator,
+        ir: *codegen.IR,
+        drawing: Value,
+        job: Job,
+        output_path: []const u8,
+        msg: *[]const u8,
+    ) !void {
+        const cwd = Io.Dir.cwd();
+
+        const output_dir = std.fs.path.dirname(output_path) orelse ".";
+        cwd.access(io, output_dir, .{}) catch
+            return fail(gpa, msg, "output directory does not exist: {s}", .{output_dir});
+
+        const source = try self.findTemplate(io, gpa, job.template, msg);
+
+        try ir.data.object.put(gpa, "template_params", job.template_params);
+        if (job.raw_data) {
+            try ir.data.object.put(gpa, "raw_data", drawing);
+        } else {
+            _ = ir.data.object.orderedRemove("raw_data");
+        }
+
+        if (job.dump_ir) {
+            const ir_path = try replaceExtension(gpa, self.drawing_path, ".json");
+            const ir_json = try std.json.Stringify.valueAlloc(gpa, ir.data, .{ .whitespace = .indent_2 });
+            cwd.writeFile(io, .{ .sub_path = ir_path, .data = ir_json }) catch |err|
+                return fail(gpa, msg, "cannot write {s}: {t}", .{ ir_path, err });
+        }
+
+        const text = render.render(gpa, source, job.template, ir.data) catch |err|
+            return fail(gpa, msg, "rendering {s} failed: {t}", .{ job.template, err });
+
+        const existing: ?[]const u8 = cwd.readFileAlloc(io, output_path, gpa, .unlimited) catch |err| switch (err) {
+            error.FileNotFound => null,
+            error.Canceled, error.OutOfMemory => |e| return e,
+            else => return fail(gpa, msg, "cannot read {s}: {t}", .{ output_path, err }),
+        };
+
+        const content = if (job.insert) |insert| blk: {
+            const old = existing orelse return fail(gpa, msg, "{s} does not exist, nothing to insert into", .{output_path});
+            break :blk try insertBetweenMarkers(gpa, old, insert, text) orelse
+                return fail(gpa, msg, "markers \"{s}\" / \"{s}\" not found in {s}", .{ insert.start_mark, insert.end_mark, output_path });
+        } else try withLineEndings(gpa, text, if (existing) |old| detectEol(old) else "\n");
+
+        cwd.writeFile(io, .{ .sub_path = output_path, .data = content }) catch |err|
+            return fail(gpa, msg, "cannot write {s}: {t}", .{ output_path, err });
+    }
+
+    /// Template source: built-in templates first, then the .chsm directory.
+    fn findTemplate(self: Project, io: Io, gpa: Allocator, name: []const u8, msg: *[]const u8) ![]const u8 {
+        if (templates.get(name)) |source| return source;
+
+        if (self.config_path) |config_path| {
+            const path = try std.fs.path.join(gpa, &.{ std.fs.path.dirname(config_path).?, name });
+            if (Io.Dir.cwd().readFileAlloc(io, path, gpa, .unlimited)) |source| {
+                return source;
+            } else |err| switch (err) {
+                error.FileNotFound => {},
+                error.Canceled, error.OutOfMemory => |e| return e,
+                else => return fail(gpa, msg, "cannot read template {s}: {t}", .{ path, err }),
+            }
+        }
+        return fail(gpa, msg, "template not found: {s}", .{name});
+    }
+};
+
+/// Set `msg` and return error.ProjectError.
+fn fail(gpa: Allocator, msg: *[]const u8, comptime fmt: []const u8, args: anytype) error{ ProjectError, OutOfMemory } {
+    msg.* = try std.fmt.allocPrint(gpa, fmt, args);
+    return error.ProjectError;
 }
 
-/// prj format: {
-///      "path": "\\path\\to\\source.html",
-///      "data" {...}
-/// }
-/// Dumps prj.data into the "\\path\\to\\source.json" file (same directory
-/// and filename as "path", just with the extension swapped to ".json").
-/// Returns the path that was written to.
-pub fn generate_code(io: std.Io, allocator: std.mem.Allocator, prj: std.json.Value) ![]const u8 {
-    if (prj != .object) return error.InvalidProjectFormat;
+fn parseJob(gpa: Allocator, job: Value, msg: *[]const u8) error{ InvalidJob, OutOfMemory }!Job {
+    if (job != .object) return invalid(gpa, msg, "expected an object", .{});
+    const obj = job.object;
 
-    const path_val = prj.object.get("path") orelse return error.MissingPath;
-    if (path_val != .string) return error.InvalidPathFormat;
-    const source_path = path_val.string;
+    const output = try requiredString(gpa, obj, "output", msg);
+    if (std.fs.path.basename(output).len == 0) return invalid(gpa, msg, "\"output\" must name a file", .{});
+    const template = try requiredString(gpa, obj, "template", msg);
 
-    const data = prj.object.get("data") orelse return error.MissingData;
-
-    const dir_path = std.fs.path.dirname(source_path) orelse "";
-    const stem = std.fs.path.stem(source_path);
-    const json_fname = try std.fmt.allocPrint(allocator, "{s}.json", .{stem});
-    const json_path = try std.fs.path.join(allocator, &.{ dir_path, json_fname });
-
-    const file = try std.Io.Dir.cwd().createFile(io, json_path, .{});
-    defer file.close(io);
-
-    var write_buf: [4096]u8 = undefined;
-    var file_writer = file.writer(io, &write_buf);
-
-    var write_stream: std.json.Stringify = .{
-        .writer = &file_writer.interface,
-        .options = .{ .whitespace = .indent_2 },
+    var result: Job = .{
+        .title = template,
+        .output = output,
+        .template = template,
+        .template_params = .{ .object = .empty },
     };
-    try write_stream.write(data);
-    try file_writer.interface.flush();
 
-    return json_path;
+    if (obj.get("title")) |v| {
+        if (v != .string) return invalid(gpa, msg, "\"title\" must be a string", .{});
+        result.title = v.string;
+    }
+    if (obj.get("template_params")) |v| {
+        if (v != .object) return invalid(gpa, msg, "\"template_params\" must be an object", .{});
+        result.template_params = v;
+    }
+    if (obj.get("raw_data")) |v| result.raw_data = try boolField(gpa, v, "raw_data", msg);
+    if (obj.get("dump_ir")) |v| result.dump_ir = try boolField(gpa, v, "dump_ir", msg);
+    if (obj.get("insert")) |v| {
+        if (v != .object) return invalid(gpa, msg, "\"insert\" must be an object", .{});
+        result.insert = .{
+            .start_mark = try requiredString(gpa, v.object, "start_mark", msg),
+            .end_mark = try requiredString(gpa, v.object, "end_mark", msg),
+        };
+        if (result.insert.?.start_mark.len == 0 or result.insert.?.end_mark.len == 0) {
+            return invalid(gpa, msg, "insert markers must not be empty", .{});
+        }
+    }
+    return result;
+}
+
+fn invalid(gpa: Allocator, msg: *[]const u8, comptime fmt: []const u8, args: anytype) error{ InvalidJob, OutOfMemory } {
+    msg.* = try std.fmt.allocPrint(gpa, fmt, args);
+    return error.InvalidJob;
+}
+
+fn requiredString(gpa: Allocator, obj: std.json.ObjectMap, key: []const u8, msg: *[]const u8) ![]const u8 {
+    const v = obj.get(key) orelse return invalid(gpa, msg, "missing \"{s}\"", .{key});
+    if (v != .string) return invalid(gpa, msg, "\"{s}\" must be a string", .{key});
+    return v.string;
+}
+
+fn boolField(gpa: Allocator, v: Value, key: []const u8, msg: *[]const u8) !bool {
+    if (v != .bool) return invalid(gpa, msg, "\"{s}\" must be true or false", .{key});
+    return v.bool;
+}
+
+/// Find the configuration file of an entry file (absolute path).
+pub fn findConfig(io: Io, gpa: Allocator, entry: []const u8) !?[]const u8 {
+    const stem_json = try std.fmt.allocPrint(gpa, "{s}.json", .{std.fs.path.stem(entry)});
+    for ([_][]const u8{ stem_json, "settings.json" }) |name| {
+        var dir: ?[]const u8 = std.fs.path.dirname(entry);
+        while (dir) |d| : (dir = std.fs.path.dirname(d)) {
+            const path = try std.fs.path.join(gpa, &.{ d, ".chsm", name });
+            if (Io.Dir.cwd().access(io, path, .{})) |_| {
+                return path;
+            } else |_| {}
+        }
+    }
+    return null;
+}
+
+fn replaceExtension(gpa: Allocator, path: []const u8, ext: []const u8) ![]const u8 {
+    const old_ext = std.fs.path.extension(path);
+    return std.fmt.allocPrint(gpa, "{s}{s}", .{ path[0 .. path.len - old_ext.len], ext });
+}
+
+/// Line ending used by a text: "\r\n" if it contains any, else "\n".
+fn detectEol(text: []const u8) []const u8 {
+    return if (std.mem.indexOf(u8, text, "\r\n") != null) "\r\n" else "\n";
+}
+
+/// Convert "\n" line endings of `text` to `eol`.
+fn withLineEndings(gpa: Allocator, text: []const u8, eol: []const u8) ![]const u8 {
+    if (std.mem.eql(u8, eol, "\n")) return text;
+    return std.mem.replaceOwned(u8, gpa, text, "\n", eol);
+}
+
+/// Replace the lines between the first line containing `start_mark` and
+/// the next line containing `end_mark` with `text` followed by a newline.
+/// The marker lines are kept. Returns null if a marker is missing. The
+/// file's line endings are kept.
+pub fn insertBetweenMarkers(gpa: Allocator, file: []const u8, insert: Insert, text: []const u8) !?[]const u8 {
+    const eol = detectEol(file);
+
+    var lines: std.ArrayList([]const u8) = .empty;
+    var it = std.mem.splitScalar(u8, file, '\n');
+    while (it.next()) |line| try lines.append(gpa, std.mem.trimEnd(u8, line, "\r"));
+
+    const start = for (lines.items, 0..) |line, i| {
+        if (std.mem.indexOf(u8, line, insert.start_mark) != null) break i;
+    } else return null;
+    const end = for (lines.items[start + 1 ..], start + 1..) |line, i| {
+        if (std.mem.indexOf(u8, line, insert.end_mark) != null) break i;
+    } else return null;
+
+    var out: std.ArrayList(u8) = .empty;
+    for (lines.items[0 .. start + 1]) |line| {
+        try out.appendSlice(gpa, line);
+        try out.appendSlice(gpa, eol);
+    }
+    try out.appendSlice(gpa, try withLineEndings(gpa, text, eol));
+    try out.appendSlice(gpa, eol);
+    for (lines.items[end..], end..) |line, i| {
+        try out.appendSlice(gpa, line);
+        if (i + 1 < lines.items.len) try out.appendSlice(gpa, eol);
+    }
+    return out.items;
 }
 
 const json_start = "<pre id='chsm-json-data'>";
-const json_end = "        </pre>";
+const json_end = "</pre>";
 
-pub fn read_drawing(
-    io: std.Io,
-    allocator: std.mem.Allocator,
-    path: []const u8,
-) ![]const u8 {
-    const cwd = Io.Dir.cwd();
+/// The JSON text embedded in a drawing .html file, between
+/// `<pre id='chsm-json-data'>` and the last `</pre>`.
+pub fn extractDrawingJson(html: []const u8) ?[]const u8 {
+    const start = (std.mem.indexOf(u8, html, json_start) orelse return null) + json_start.len;
+    const end = std.mem.lastIndexOf(u8, html, json_end) orelse return null;
+    if (end < start) return null;
+    return html[start..end];
+}
 
-    const html = try cwd.readFileAlloc(io, path, allocator, .unlimited);
-    defer allocator.free(html);
+/// Read the drawing object from a drawing .html file.
+pub fn readDrawing(io: Io, gpa: Allocator, path: []const u8, msg: *[]const u8) !Value {
+    const html = Io.Dir.cwd().readFileAlloc(io, path, gpa, .unlimited) catch |err| switch (err) {
+        error.Canceled, error.OutOfMemory => |e| return e,
+        else => return fail(gpa, msg, "cannot read drawing {s}: {t}", .{ path, err }),
+    };
+    const text = extractDrawingJson(html) orelse
+        return fail(gpa, msg, "no drawing data found in {s}", .{path});
+    return std.json.parseFromSliceLeaky(Value, gpa, text, .{}) catch |err|
+        fail(gpa, msg, "invalid drawing JSON in {s}: {t}", .{ path, err });
+}
 
-    const html_json =
-        std.mem.cut(u8, html, json_start) orelse
-        return project_error.DataNotFound;
+/// Read a drawing for the GUI: {"path": ..., "fname": ..., "drawing": {...}}.
+pub fn read_drawing(io: Io, gpa: Allocator, path: []const u8) ![]const u8 {
+    const html = try Io.Dir.cwd().readFileAlloc(io, path, gpa, .unlimited);
+    defer gpa.free(html);
 
-    const json_html =
-        std.mem.cut(u8, html_json.@"1", json_end) orelse
-        return project_error.DataNotFound;
+    const drawing = extractDrawingJson(html) orelse return error.DataNotFound;
 
-    const drawing = json_html.@"0";
-
-    var out: std.Io.Writer.Allocating = .init(allocator);
+    var out: std.Io.Writer.Allocating = .init(gpa);
     errdefer out.deinit();
 
     try out.writer.writeAll("{\"path\":");
-    // Write path as a properly escaped JSON string.
-    try std.json.Stringify.value(
-        path,
-        .{},
-        &out.writer,
-    );
-
+    try std.json.Stringify.value(path, .{}, &out.writer);
     try out.writer.writeAll(",\"fname\":");
-    try std.json.Stringify.value(
-        std.fs.path.basename(path),
-        .{},
-        &out.writer,
-    );
-
+    try std.json.Stringify.value(std.fs.path.basename(path), .{}, &out.writer);
     try out.writer.writeAll(",\"drawing\":");
     try out.writer.writeAll(drawing);
     try out.writer.writeByte('}');
@@ -114,18 +391,168 @@ pub fn read_drawing(
     return out.toOwnedSlice();
 }
 
-// test "read .chsm" {
-//     const a = std.testing.allocator;
-//     const io = std.testing.io;
-//     const fc = try read_project_file(io, a, "D:\\test\\cgen\\doc\\ch2_minimal_python_codegen\\project\\doc\\tutorial.html");
-//     std.debug.print("{s}\n", .{fc});
-//     a.free(fc);
-// }
+// -------------------------------------------------------------------------
+// Tests
 
-// test "read json from html" {
-//     const a = std.testing.allocator;
-//     const io = std.testing.io;
-//     const fc = try read_drawing(io, a, "D:\\test\\cgen\\doc\\ch2_minimal_python_codegen\\project\\doc\\tutorial.html");
-//     std.debug.print("{s}\n", .{fc});
-//     a.free(fc);
-// }
+const testing = std.testing;
+
+test "insertBetweenMarkers: LF" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const marks: Insert = .{ .start_mark = "BEGIN", .end_mark = "END" };
+
+    const out = try insertBetweenMarkers(arena.allocator(), "a\n// BEGIN\nold\nold\n// END\nb\n", marks, "x\ny");
+    try testing.expectEqualStrings("a\n// BEGIN\nx\ny\n// END\nb\n", out.?);
+}
+
+test "insertBetweenMarkers: CRLF and a shared end marker" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+    const file = "/* T */\r\nold\r\n/* END */\r\nmid\r\n/* S */\r\nold\r\n/* END */\r\n";
+
+    const first = try insertBetweenMarkers(gpa, file, .{ .start_mark = "S", .end_mark = "END" }, "new\nsm");
+    try testing.expectEqualStrings("/* T */\r\nold\r\n/* END */\r\nmid\r\n/* S */\r\nnew\r\nsm\r\n/* END */\r\n", first.?);
+
+    const second = try insertBetweenMarkers(gpa, first.?, .{ .start_mark = "T", .end_mark = "END" }, "types");
+    try testing.expectEqualStrings("/* T */\r\ntypes\r\n/* END */\r\nmid\r\n/* S */\r\nnew\r\nsm\r\n/* END */\r\n", second.?);
+}
+
+test "insertBetweenMarkers: missing markers" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+
+    try testing.expect(try insertBetweenMarkers(gpa, "a\nb\n", .{ .start_mark = "S", .end_mark = "E" }, "x") == null);
+    // The end marker must come after the start marker.
+    try testing.expect(try insertBetweenMarkers(gpa, "E\nS\n", .{ .start_mark = "S", .end_mark = "E" }, "x") == null);
+}
+
+test "extractDrawingJson" {
+    try testing.expectEqualStrings(
+        "\r\n{\"a\": 1}\r\n        ",
+        extractDrawingJson("<html><pre id='chsm-json-data'>\r\n{\"a\": 1}\r\n        </pre></body></html>").?,
+    );
+    try testing.expect(extractDrawingJson("<html></html>") == null);
+}
+
+const TestProject = struct {
+    tmp: testing.TmpDir,
+    arena: std.heap.ArenaAllocator,
+    root: []const u8,
+
+    fn init() !TestProject {
+        var self: TestProject = .{
+            .tmp = testing.tmpDir(.{}),
+            .arena = std.heap.ArenaAllocator.init(testing.allocator),
+            .root = "",
+        };
+        self.root = try self.tmp.dir.realPathFileAlloc(testing.io, ".", self.arena.allocator());
+        return self;
+    }
+
+    fn deinit(self: *TestProject) void {
+        self.arena.deinit();
+        self.tmp.cleanup();
+    }
+
+    fn write(self: *TestProject, rel: []const u8, data: []const u8) !void {
+        if (std.fs.path.dirname(rel)) |dir| try self.tmp.dir.createDirPath(testing.io, dir);
+        try self.tmp.dir.writeFile(testing.io, .{ .sub_path = rel, .data = data });
+    }
+
+    fn read(self: *TestProject, rel: []const u8) ![]const u8 {
+        return self.tmp.dir.readFileAlloc(testing.io, rel, self.arena.allocator(), .unlimited);
+    }
+
+    fn path(self: *TestProject, rel: []const u8) ![]const u8 {
+        return std.fs.path.resolve(self.arena.allocator(), &.{ self.root, rel });
+    }
+};
+
+test "findConfig: <stem>.json anywhere wins over settings.json" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+
+    try t.write("p/sub/x.h", "");
+    try t.write("p/sub/.chsm/settings.json", "{}");
+    try t.write(".chsm/x.json", "{}");
+
+    try testing.expectEqualStrings(try t.path(".chsm/x.json"), (try findConfig(testing.io, gpa, try t.path("p/sub/x.h"))).?);
+    try testing.expectEqualStrings(try t.path("p/sub/.chsm/settings.json"), (try findConfig(testing.io, gpa, try t.path("p/sub/y.h"))).?);
+}
+
+const TUTORIAL_JSON = @embedFile("test_data/tutorial.json");
+
+test "Project: load and generate" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+
+    // A drawing .html with the tutorial state machine.
+    const tutorial = try std.json.parseFromSliceLeaky(Value, gpa, TUTORIAL_JSON, .{});
+    const drawing_json = try std.json.Stringify.valueAlloc(gpa, tutorial.object.get("data").?, .{});
+    try t.write("doc/sm.html", try std.mem.concat(gpa, u8, &.{ "<html><pre id='chsm-json-data'>\n", drawing_json, "\n</pre></html>" }));
+
+    try t.write("src/sm.h", "// head\r\n// BEGIN\r\nold\r\n// END\r\n");
+    try t.write(".chsm/t.jinja", "{{ data.template_params.name }}:{% for s in data.user_signals %} {{ s }}{% endfor %}\n");
+    try t.write(".chsm/settings.json",
+        \\{"sm.h": {"drawing": "../doc/sm.html", "jobs": [
+        \\  {"title": "full", "output": "../out/sm.txt", "template": "t.jinja", "template_params": {"name": "N"}},
+        \\  {"title": "insert", "output": "sm.h", "template": "t.jinja", "template_params": {"name": "I"},
+        \\   "insert": {"start_mark": "BEGIN", "end_mark": "END"}, "dump_ir": true},
+        \\  {"title": "missing", "output": "x.txt", "template": "nope.jinja"},
+        \\  {"title": "no dir", "output": "../nodir/x.txt", "template": "t.jinja"}
+        \\]}}
+    );
+    try t.write("out/.keep", "");
+
+    var msg: []const u8 = "";
+    const prj = Project.load(testing.io, gpa, try t.path("src/sm.h"), &msg) catch |err| {
+        std.debug.print("{s}\n", .{msg});
+        return err;
+    };
+    try testing.expectEqualStrings(try t.path("doc/sm.html"), prj.drawing_path);
+    try testing.expectEqual(4, prj.jobs.len);
+
+    const results = try prj.generate(testing.io, gpa, &msg);
+    try testing.expect(results[0].err == null);
+    try testing.expect(results[1].err == null);
+    try testing.expectStringStartsWith(results[2].err.?, "template not found");
+    try testing.expectStringStartsWith(results[3].err.?, "output directory does not exist");
+
+    // Like Jinja2, the template's trailing newline is not part of the output.
+    try testing.expectEqualStrings("N: ENTER SPACE", try t.read("out/sm.txt"));
+    try testing.expectEqualStrings("// head\r\n// BEGIN\r\nI: ENTER SPACE\r\n// END\r\n", try t.read("src/sm.h"));
+    // dump_ir writes the IR next to the drawing.
+    _ = try std.json.parseFromSliceLeaky(Value, gpa, try t.read("doc/sm.json"), .{});
+}
+
+test "Project: invalid job" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+
+    try t.write("x.h", "");
+    try t.write(".chsm/settings.json",
+        \\{"x.h": {"drawing": "x.html", "jobs": [{"template": "t.jinja"}]}}
+    );
+
+    var msg: []const u8 = "";
+    try testing.expectError(error.ProjectError, Project.load(testing.io, gpa, try t.path("x.h"), &msg));
+    try testing.expect(std.mem.indexOf(u8, msg, "job 1 of x.h: missing \"output\"") != null);
+}
+
+test "Project: no configuration" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+
+    try t.write("x.h", "");
+    var msg: []const u8 = "";
+    const prj = try Project.load(testing.io, gpa, try t.path("x.h"), &msg);
+    try testing.expect(prj.config_path == null);
+    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, .null, &msg));
+    try testing.expectStringStartsWith(msg, "no code generation jobs");
+}
