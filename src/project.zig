@@ -64,6 +64,8 @@ pub const Project = struct {
     /// The .html file with the drawing.
     drawing_path: []const u8,
     jobs: []const Job,
+    /// Dump the IR for every job, not only the ones with "dump_ir".
+    dump_ir: bool = false,
 
     /// Load the project of `entry_path`. Allocations go to `gpa`, use an
     /// arena. On error `msg` describes the problem.
@@ -179,7 +181,7 @@ pub const Project = struct {
             _ = ir.data.object.orderedRemove("raw_data");
         }
 
-        if (job.dump_ir) {
+        if (job.dump_ir or self.dump_ir) {
             const ir_path = try replaceExtension(gpa, self.drawing_path, ".json");
             const ir_json = try std.json.Stringify.valueAlloc(gpa, ir.data, .{ .whitespace = .indent_2 });
             cwd.writeFile(io, .{ .sub_path = ir_path, .data = ir_json }) catch |err|

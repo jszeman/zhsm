@@ -5,39 +5,65 @@ const log = std.log.scoped(.server);
 
 const ui = @import("ui.zig");
 const project = @import("project.zig");
+const cli = @import("cli.zig");
+/// The editor's web frontend (public/), embedded by build.zig.
+const public_files = @import("public_files");
 
 test {
     _ = project;
+    _ = cli;
     _ = @import("templates.zig");
 }
-
-const LISTEN_ADDR = "0.0.0.0";
-const LISTEN_PORT = 8080;
-
-/// Folder to serve, relative to the process's current working directory.
-/// Everything under here (including subfolders) is served as-is.
-const ROOT_DIR = "public";
 
 const MAX_CODEGEN_BODY_SIZE = 10 * 1024 * 1024; // 10 MiB
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
-    const gpa = init.gpa;
+    const arena = init.arena.allocator();
 
-    // Fail fast with a clear message if the root directory is missing.
-    {
-        var root = Io.Dir.cwd().openDir(io, ROOT_DIR, .{}) catch |err| {
-            log.err("could not open root directory \"{s}\": {t}", .{ ROOT_DIR, err });
+    const args = try init.minimal.args.toSlice(arena);
+    var msg: []const u8 = "";
+    const command = cli.parse(arena, args[1..], &msg) catch |err| switch (err) {
+        error.Usage => {
+            std.debug.print("error: {s}\n\n{s}", .{ msg, cli.usage });
+            std.process.exit(2);
+        },
+        else => return err,
+    };
+
+    var out_buf: [4096]u8 = undefined;
+    var stdout = Io.File.stdout().writer(io, &out_buf);
+
+    switch (command) {
+        .help => {
+            try stdout.interface.writeAll(cli.usage);
+            try stdout.interface.flush();
+        },
+        .gen => |gen| {
+            if (!try cli.runGen(io, arena, gen, &stdout.interface)) std.process.exit(1);
+        },
+        .serve => |options| try serve(io, init.gpa, options),
+    }
+}
+
+fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !void {
+    // Fail fast with a clear message if the --public directory is missing.
+    if (options.public_dir) |dir| {
+        var root = Io.Dir.cwd().openDir(io, dir, .{}) catch |err| {
+            log.err("could not open public directory \"{s}\": {t}", .{ dir, err });
             return err;
         };
         root.close(io);
     }
 
-    const addr = try Io.net.IpAddress.parseIp4(LISTEN_ADDR, LISTEN_PORT);
+    const addr = Io.net.IpAddress.parseIp4(options.host, options.port) catch |err| {
+        log.err("invalid host address \"{s}\": {t}", .{ options.host, err });
+        return err;
+    };
     var server = try addr.listen(io, .{ .reuse_address = true });
     defer server.deinit(io);
 
-    log.info("Serving \"{s}\" on http://{s}:{d}", .{ ROOT_DIR, LISTEN_ADDR, LISTEN_PORT });
+    log.info("Serving {s} on http://{s}:{d}", .{ options.public_dir orelse "the built-in editor", options.host, options.port });
 
     // Each connection is handled as its own async task so multiple
     // clients can be served concurrently.
@@ -49,11 +75,11 @@ pub fn main(init: std.process.Init) !void {
             log.err("accept() failed: {t}", .{err});
             continue;
         };
-        group.async(io, handleConnection, .{ io, gpa, stream });
+        group.async(io, handleConnection, .{ io, gpa, options.public_dir, stream });
     }
 }
 
-fn handleConnection(io: Io, gpa: std.mem.Allocator, stream_in: Io.net.Stream) void {
+fn handleConnection(io: Io, gpa: std.mem.Allocator, public_dir: ?[]const u8, stream_in: Io.net.Stream) void {
     var stream = stream_in;
     defer stream.close(io);
 
@@ -82,7 +108,7 @@ fn handleConnection(io: Io, gpa: std.mem.Allocator, stream_in: Io.net.Stream) vo
         else if (std.mem.eql(u8, target_path, "/api/codegen"))
             handleCodegen(io, gpa, &req)
         else
-            serveFile(io, gpa, &req);
+            serveFile(io, gpa, &req, public_dir);
 
         result catch |err| {
             log.err("failed to serve \"{s}\": {t}", .{ req.head.target, err });
@@ -187,7 +213,9 @@ fn runCodegen(io: std.Io, arena: std.mem.Allocator, path: []const u8, drawing: s
     return .{ .ok = ok, .text = text.items };
 }
 
-fn serveFile(io: Io, gpa: std.mem.Allocator, req: *std.http.Server.Request) !void {
+/// Serve the editor's files: the embedded ones, or the files of
+/// `public_dir` if given (for frontend development without rebuilding).
+fn serveFile(io: Io, gpa: std.mem.Allocator, req: *std.http.Server.Request, public_dir: ?[]const u8) !void {
     // Arena so every temporary allocation for this one request (decoded
     // path, joined paths, file contents) gets freed together at the end.
     var arena_state = std.heap.ArenaAllocator.init(gpa);
@@ -207,7 +235,19 @@ fn serveFile(io: Io, gpa: std.mem.Allocator, req: *std.http.Server.Request) !voi
         return;
     };
 
-    var root = try Io.Dir.cwd().openDir(io, ROOT_DIR, .{});
+    const dir = public_dir orelse {
+        const contents = embeddedFile(rel_path) orelse {
+            try req.respond("404 Not Found", .{ .status = .not_found });
+            return;
+        };
+        try req.respond(contents, .{
+            .status = .ok,
+            .extra_headers = &.{.{ .name = "content-type", .value = contentTypeFor(rel_path) }},
+        });
+        return;
+    };
+
+    var root = try Io.Dir.cwd().openDir(io, dir, .{});
     defer root.close(io);
 
     const contents = readRequestedFile(io, arena, root, rel_path) catch |err| switch (err) {
@@ -292,6 +332,31 @@ fn percentEncode(allocator: std.mem.Allocator, input: []const u8) ![]const u8 {
     return out.toOwnedSlice(allocator);
 }
 
+/// An embedded file of public/. Like a directory on disk, a path without a
+/// file of its own serves its index.html.
+fn embeddedFile(rel_path: []const u8) ?[]const u8 {
+    const path = std.mem.trimEnd(u8, rel_path, "/");
+    for (public_files.files) |f| {
+        if (std.mem.eql(u8, f.path, path)) return f.data;
+    }
+    for (public_files.files) |f| {
+        if (path.len == 0) {
+            if (std.mem.eql(u8, f.path, "index.html")) return f.data;
+        } else if (std.mem.startsWith(u8, f.path, path) and std.mem.eql(u8, f.path[path.len..], "/index.html")) {
+            return f.data;
+        }
+    }
+    return null;
+}
+
+test "embeddedFile" {
+    try std.testing.expect(embeddedFile("index.html") != null);
+    try std.testing.expectEqual(embeddedFile("index.html"), embeddedFile(""));
+    try std.testing.expect(embeddedFile("modules/gui.mjs") != null);
+    try std.testing.expect(embeddedFile("missing.js") == null);
+    try std.testing.expect(embeddedFile("modules") == null);
+}
+
 /// Reads `rel_path` under `root`. If it turns out to be a directory,
 /// falls back to `rel_path/index.html`.
 fn readRequestedFile(io: Io, arena: std.mem.Allocator, root: Io.Dir, rel_path: []const u8) ![]u8 {
@@ -306,7 +371,7 @@ fn readRequestedFile(io: Io, arena: std.mem.Allocator, root: Io.Dir, rel_path: [
 
 /// Turns a raw request target ("/foo/bar%20baz.html?x=1") into a safe,
 /// relative filesystem path ("foo/bar baz.html"). Rejects ".." segments
-/// so requests can't escape ROOT_DIR.
+/// so requests can't escape the served directory.
 fn sanitizePath(allocator: std.mem.Allocator, target: []const u8) ![]const u8 {
     var path = target;
     if (std.mem.indexOfScalar(u8, path, '?')) |i| path = path[0..i];
