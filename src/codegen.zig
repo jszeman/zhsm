@@ -107,7 +107,7 @@ pub const IR = struct {
             const key = entry.key_ptr.*;
             const src_state = entry.value_ptr.*;
 
-            IR.copy_state(gpa, key, src_state, dst_states, &error_str) catch |err| {
+            IR.copy_state(gpa, key, src_state, dst_states, &self.data, &error_str) catch |err| {
                 std.debug.print("{s}", .{error_str});
                 return err;
             };
@@ -119,6 +119,7 @@ pub const IR = struct {
         name: []const u8,
         src_state: Value,
         dst_states: *Value,
+        lists: *Value,
         error_str: *[]const u8,
     ) !void {
         const state_type = src_state.object.get("type") orelse return error.MissingStateType;
@@ -141,7 +142,7 @@ pub const IR = struct {
 
         const txt = try concat_string_array(gpa, txt_array);
 
-        try parser.parse(gpa, txt, error_str, dst_state, "", "", "normal");
+        try parser.parse(gpa, txt, error_str, dst_state, "", "", "normal", lists);
     }
 
     fn get_connector_map(gpa: Allocator, src: Value) !std.StringHashMap([]const u8) {
@@ -244,7 +245,7 @@ pub const IR = struct {
             if (states.object.getPtr(parent_state_id)) |parent_state| {
                 const label = tr.object.get("label").?.string;
 
-                parser.parse(gpa, label, &error_str, parent_state, target_state_id, target_title, "normal") catch |err| {
+                parser.parse(gpa, label, &error_str, parent_state, target_state_id, target_title, "normal", &self.data) catch |err| {
                     std.debug.print("{s}", .{error_str});
                     return err;
                 };
@@ -556,29 +557,40 @@ pub const IR = struct {
     }
 };
 
+test {
+    // Pull in the tests of the modules codegen depends on.
+    _ = parser;
+}
+
+const TUTORIAL_JSON = @embedFile("test_data/tutorial.json");
+const PYTHON_TEMPLATE = @embedFile("test_data/python_template.jinja");
+
+fn expectStringList(expected: []const []const u8, actual: Value) !void {
+    try std.testing.expect(actual == .array);
+    try std.testing.expectEqual(expected.len, actual.array.items.len);
+    for (expected, actual.array.items) |e, a| {
+        try std.testing.expectEqualStrings(e, a.string);
+    }
+}
+
 test "codegen: 1" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
 
     const gpa = arena.allocator();
 
-    const cwd = std.Io.Dir.cwd();
-
-    const content = try cwd.readFileAlloc(std.testing.io, "d:\\test\\zig\\zhsm\\junk\\tutorial.json", gpa, .unlimited);
-
-    const json = try std.json.parseFromSlice(std.json.Value, gpa, content, .{});
+    const json = try std.json.parseFromSlice(std.json.Value, gpa, TUTORIAL_JSON, .{});
     defer json.deinit();
 
     var ir: IR = try IR.init(gpa);
     try ir.process(gpa, json.value);
 
-    try ir.write(std.testing.io, "d:\\test\\zig\\zhsm\\junk\\gen.json");
+    try expectStringList(&.{ "SPACE", "ENTER" }, ir.data.object.get("user_signals").?);
 
     var env = jinja.Environment.init(gpa);
     defer env.deinit();
 
-    const template_str = try cwd.readFileAlloc(std.testing.io, "d:\\test\\zig\\zhsm\\junk\\python_template.jinja", gpa, .unlimited);
-    const template = try env.fromString(template_str, "test");
+    const template = try env.fromString(PYTHON_TEMPLATE, "test");
 
     var vars = std.StringHashMap(jinja.Value).init(gpa);
     defer vars.deinit();
@@ -594,12 +606,5 @@ test "codegen: 1" {
     const output = try compiled.render(&ctx, gpa);
     defer gpa.free(output);
 
-    try cwd.writeFile(std.testing.io, .{
-        .sub_path = "d:\\test\\zig\\zhsm\\junk\\codegen_test.py",
-        .data = output,
-    });
-
-    std.debug.print("Rerun\n", .{});
-
-    try std.testing.expect(true);
+    try std.testing.expect(std.mem.startsWith(u8, output, "# Generated code"));
 }

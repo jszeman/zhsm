@@ -98,6 +98,7 @@ fn add_signal_to_state(
     gpa: Allocator,
     state: *Value,
     signal: Token,
+    lists: *Value,
 ) !*Value {
     if (state.* != .object) return error.NotAnObject;
 
@@ -109,6 +110,8 @@ fn add_signal_to_state(
         (signal.format == .INIT))
     {
         grp_name = "sys_signals";
+    } else {
+        try add_string_to_group(lists, "user_signals", signal.slice);
     }
 
     const signals = state.object.getPtr(grp_name) orelse return error.MissingSignalGroup;
@@ -126,6 +129,31 @@ fn add_signal_to_state(
     return signals.*.object.getPtr(signal.slice).?;
 }
 
+/// Add a string to the specified array inside a Value
+/// This is used to collect signal, function and guard names
+/// during parsing
+fn add_string_to_group(
+    obj: *Value,
+    grp_name: []const u8,
+    str: []const u8,
+) !void {
+    if (obj.* != .object) return error.NotAnObject;
+
+    if (str.len == 0) return;
+
+    const grp = obj.object.getPtr(grp_name) orelse return error.MissingStringGroup;
+
+    for (grp.*.array.items) |value| {
+        if (value != .string) return error.NotAString;
+
+        if (std.mem.eql(u8, str, value.string)) {
+            return;
+        }
+    }
+
+    try grp.array.append(.{ .string = str });
+}
+
 test "add_signal" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
@@ -136,11 +164,18 @@ test "add_signal" {
     try state.object.put(gpa, "signals", .{ .object = .{} });
     try state.object.put(gpa, "sys_signals", .{ .object = .{} });
 
-    const s = try add_signal_to_state(gpa, &state, .{ .format = .ID, .slice = "SIG" });
+    var lists = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_LISTS, .{})).value;
+
+    const s = try add_signal_to_state(gpa, &state, .{ .format = .ID, .slice = "SIG" }, &lists);
 
     const n = s.*.object.get("name");
 
     try std.testing.expectEqualSlices(u8, n.?.string, "SIG");
+    try std.testing.expectEqual(1, lists.object.get("user_signals").?.array.items.len);
+}
+
+test {
+    _ = lexer;
 }
 
 pub fn parse(
@@ -151,6 +186,7 @@ pub fn parse(
     target: []const u8,
     target_title: []const u8,
     target_type: []const u8,
+    lists: *Value,
 ) !void {
     var tokens = try lexer.lexer(gpa, txt, error_str);
     defer tokens.deinit(gpa);
@@ -174,15 +210,15 @@ pub fn parse(
             .start => switch (token.format) {
                 .COMMENT => continue,
                 .ID => {
-                    signal = try add_signal_to_state(gpa, object, token);
+                    signal = try add_signal_to_state(gpa, object, token, lists);
                     state = .signal;
                 },
                 .LSQUARE => {
-                    signal = try add_signal_to_state(gpa, object, .{ .format = .ID, .slice = "" });
+                    signal = try add_signal_to_state(gpa, object, .{ .format = .ID, .slice = "" }, lists);
                     state = .guard;
                 },
                 .ENTRY, .EXIT, .INIT => {
-                    signal = try add_signal_to_state(gpa, object, token);
+                    signal = try add_signal_to_state(gpa, object, token, lists);
                     state = .sys_signal;
                 },
                 .VOID => {},
@@ -448,6 +484,16 @@ const EMPTY_STATE =
     \\}
 ;
 
+const EMPTY_LISTS =
+    \\{
+    \\    "user_funcs": [],
+    \\    "user_guards": [],
+    \\    "user_signals": [],
+    \\    "user_inc_funcs": [],
+    \\    "user_inc_guards": []
+    \\}
+;
+
 fn write(v: Value, io: std.Io, path: []const u8) !void {
     const file = try std.Io.Dir.cwd().createFile(io, path, .{});
     defer file.close(io);
@@ -540,17 +586,24 @@ test "parser: 1" {
 
     var state = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_STATE, .{})).value;
 
+    var lists = (try std.json.parseFromSlice(std.json.Value, gpa, EMPTY_LISTS, .{})).value;
+
     var error_str: []const u8 = "";
 
-    parse(gpa, TEST_TXT1, &error_str, &state, "state_0", "C", "normal") catch {
+    parse(gpa, TEST_TXT1, &error_str, &state, "state_0", "C", "normal", &lists) catch |err| {
         std.debug.print("{s}\n", .{error_str});
+        return err;
     };
-
-    try write(state, std.testing.io, "d:\\test\\zig\\zhsm\\junk\\parser_test.json");
 
     const expected = (try std.json.parseFromSlice(std.json.Value, gpa, EXPECTED_JSON, .{})).value;
 
     try std.testing.expect(json_equal(expected, state));
+
+    const user_signals = lists.object.get("user_signals").?.array.items;
+    try std.testing.expectEqual(4, user_signals.len);
+    for ([_][]const u8{ "SIG1", "SIG3", "SIG4", "SIG2" }, user_signals) |e, a| {
+        try std.testing.expectEqualStrings(e, a.string);
+    }
 }
 
 // test "parser: 2" {
