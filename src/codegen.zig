@@ -193,6 +193,20 @@ pub const IR = struct {
         try self.remove_unnecessary_transitions(gpa);
         try self.remove_initial_states();
         try self.copy_notes(gpa, data);
+        self.sort_user_lists();
+    }
+
+    fn lessThanString(_: void, a: Value, b: Value) bool {
+        return std.mem.lessThan(u8, a.string, b.string);
+    }
+
+    /// Sort the collected names so the generated output does not depend on
+    /// the order of states and transitions in the drawing.
+    fn sort_user_lists(self: *IR) void {
+        for ([_][]const u8{ "user_funcs", "user_guards", "user_signals", "user_inc_funcs", "user_inc_guards" }) |key| {
+            const list = self.data.object.getPtr(key).?;
+            std.mem.sort(Value, list.array.items, {}, lessThanString);
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -619,6 +633,7 @@ test {
     _ = parser;
     // Not a dependency, but its unit tests have no other home yet.
     _ = @import("irdiff.zig");
+    _ = @import("render.zig");
 }
 
 const TUTORIAL_JSON = @embedFile("test_data/tutorial.json");
@@ -644,7 +659,7 @@ test "codegen: 1" {
     var ir: IR = try IR.init(gpa);
     try ir.process(gpa, json.value);
 
-    try expectStringList(&.{ "SPACE", "ENTER" }, ir.data.object.get("user_signals").?);
+    try expectStringList(&.{ "ENTER", "SPACE" }, ir.data.object.get("user_signals").?);
 
     var env = jinja.Environment.init(gpa);
     defer env.deinit();

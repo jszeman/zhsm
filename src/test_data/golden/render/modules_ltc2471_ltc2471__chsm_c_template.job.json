@@ -1,0 +1,26 @@
+{
+  "drawing": "golden/modules_ltc2471_ltc2471.drawing.json",
+  "template": "chsm_c_template.jinja",
+  "search_path": [
+    "templates/builtin",
+    "templates/modules"
+  ],
+  "template_params": {
+    "init_signal": "C_SIG_INIT",
+    "signal_prefix": "",
+    "switch_variable": "e_pst->sig",
+    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+    "func_args": "self, e_pst",
+    "include_list": [
+      "chsm.h",
+      "cevent.h",
+      "ltc2471_functions.h",
+      "ltc2471.h"
+    ],
+    "func_return_type": "chsm_result_ten",
+    "transition_func": "chsm_transition",
+    "ignore_func": "chsm_ignored",
+    "top_func": "ltc2471_top"
+  },
+  "raw_data": false
+}

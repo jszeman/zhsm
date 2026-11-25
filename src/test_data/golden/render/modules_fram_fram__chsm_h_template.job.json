@@ -1,0 +1,21 @@
+{
+  "drawing": "golden/modules_fram_fram.drawing.json",
+  "template": "chsm_h_template.jinja",
+  "search_path": [
+    "templates/builtin",
+    "templates/modules"
+  ],
+  "template_params": {
+    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+    "include_list": [
+      "chsm.h",
+      "cevent.h",
+      "fram.h",
+      "stdbool.h"
+    ],
+    "guard_return_type": "bool",
+    "state_id_type": "fram_state_id_ten",
+    "include_guard": "FRAM_FUNCTIONS_H"
+  },
+  "raw_data": false
+}

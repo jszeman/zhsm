@@ -1,0 +1,17 @@
+typedef enum state_ten
+{
+    STATE_START,
+    STATE_A,
+    STATE_B,
+    STATE_C,
+    STATE_D,
+} state_ten;
+
+typedef enum event_ten
+{
+    EVENT_ENTER, 
+    EVENT_INIT, 
+    EVENT_SPACE, 
+    EVENT_TICK, 
+    EVENT_EXIT
+} event_ten;

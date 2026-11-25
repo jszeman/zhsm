@@ -1,0 +1,30 @@
+{
+  "drawing": "golden/crf_test_chsm_simple_machine.drawing.json",
+  "template": "chsm_h_swc_template.jinja",
+  "search_path": [
+    "templates/builtin",
+    "templates/crf_test"
+  ],
+  "template_params": {
+    "func_params": "swcm_tst *self, swcm_event_ten event_en",
+    "struct_type": "swcm_tst",
+    "include_list": [
+      "stdint.h",
+      "stdbool.h"
+    ],
+    "guard_return_type": "bool",
+    "include_guard": "CHSM_SWITCH_CASE_MACHINE_FUNCTIONS_H",
+    "state_field": "state_en",
+    "top_state": "SWCM_STATE_TOP",
+    "func_prefix": "swc_",
+    "signal_prefix": "SWCM_SIG_",
+    "state_prefix": "SWCM_",
+    "extra_events": [
+      "NOP",
+      "INIT"
+    ],
+    "state_enum_type": "swcm_state_ten",
+    "event_enum_type": "swcm_event_ten"
+  },
+  "raw_data": false
+}

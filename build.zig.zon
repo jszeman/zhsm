@@ -32,15 +32,16 @@
     // Once all dependencies are fetched, `zig build` no longer requires
     // internet connectivity.
     .dependencies = .{
+        // Vendored and patched copy, see deps/vibe_jinja/VENDORED.md.
         .vibe_jinja = .{
-            .url = "git+https://github.com/mlavergn/vibe-jinja?ref=mlavergn/zig-0.16.0#b08d0cbc6be3cd0110949beb2ce5e3e91ce9ad78",
-            .hash = "vibe_jinja-1.4.0-2xE3_stmEgCxyrnJHi2a93j2cw1sclywbrz--gZuQIKF",
+            .path = "deps/vibe_jinja",
         },
     },
     .paths = .{
         "build.zig",
         "build.zig.zon",
         "src",
+        "deps",
         // For example...
         //"LICENSE",
         //"README.md",

@@ -1543,7 +1543,7 @@ pub const Compiler = struct {
         var object = try self.visitExpression(&attribute.node, frame, ctx);
         defer object.deinit(self.allocator);
         if (object == .custom) return null;
-        if (object == .dict and !std.mem.eql(u8, attribute.attr, "items")) return null;
+        if (object == .dict and !isDictMethod(attribute.attr)) return null;
 
         var args = std.ArrayList(value_mod.Value).empty;
         defer {
@@ -1568,7 +1568,21 @@ pub const Compiler = struct {
             kwargs.putAssumeCapacity(entry.key_ptr.*, try self.visitExpression(&expression, frame, ctx));
         }
 
+        // 'sep'.join(items) is items|join('sep') (vendored patch).
+        if (object == .string and std.mem.eql(u8, attribute.attr, "join") and args.items.len == 1) {
+            var separator = [_]value_mod.Value{object};
+            return try filter.func(self.allocator, args.items[0], &separator, &kwargs, ctx, self.environment);
+        }
+
         return try filter.func(self.allocator, object, args.items, &kwargs, ctx, self.environment);
+    }
+
+    /// Dict methods that are served by the filter of the same name
+    /// (vendored patch: keys and values added).
+    fn isDictMethod(name: []const u8) bool {
+        return std.mem.eql(u8, name, "items") or
+            std.mem.eql(u8, name, "keys") or
+            std.mem.eql(u8, name, "values");
     }
 
     fn callNamedSpecial(self: *Self, name: []const u8, node: *nodes.CallExpr, frame: *Frame, ctx: *context.Context) !?value_mod.Value {
@@ -1632,7 +1646,7 @@ pub const Compiler = struct {
             const kwargs = try self.allocator.create(value_mod.Dict);
             kwargs.* = value_mod.Dict.init(self.allocator);
             errdefer kwargs.deinit(self.allocator);
-            try kwargs.map.ensureTotalCapacity(@intCast(node.kwargs.count()));
+            try kwargs.map.ensureTotalCapacity(kwargs.allocator, @intCast(node.kwargs.count()));
 
             var iterator = node.kwargs.iterator();
             while (iterator.next()) |entry| {
@@ -2040,7 +2054,7 @@ pub const Compiler = struct {
         const extras = try self.allocator.create(value_mod.Dict);
         extras.* = value_mod.Dict.init(self.allocator);
         errdefer extras.deinit(self.allocator);
-        try extras.map.ensureTotalCapacity(@intCast(kwargs.count()));
+        try extras.map.ensureTotalCapacity(extras.allocator, @intCast(kwargs.count()));
         var iterator = kwargs.iterator();
         while (iterator.next()) |entry| {
             if (used_kwargs.contains(entry.key_ptr.*)) continue;

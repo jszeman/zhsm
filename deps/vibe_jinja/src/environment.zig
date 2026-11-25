@@ -293,6 +293,8 @@ pub const Environment = struct {
         // Dict filters
         try self.addFilter("dictsort", filters.BuiltinFilters.dictsort);
         try self.addFilter("items", filters.BuiltinFilters.items);
+        try self.addFilter("keys", filters.BuiltinFilters.keys);
+        try self.addFilter("values", filters.BuiltinFilters.values);
 
         // Other filters
         try self.addFilter("count", filters.BuiltinFilters.count);

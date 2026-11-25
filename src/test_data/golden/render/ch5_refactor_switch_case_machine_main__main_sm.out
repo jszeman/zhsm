@@ -1,0 +1,106 @@
+void state_machine(data_tst* self, event_ten event_en)
+{
+    switch(self->state_en)
+    {
+        case STATE_START:
+            switch(event_en)
+            {
+                case EVENT_INIT:
+                    printf("A\n");
+                    reset_counter(self);
+                    self->state_en = STATE_A;
+                    break;
+            }
+            break;
+
+
+        case STATE_A:
+            switch(event_en)
+            {
+                case EVENT_SPACE:
+                    printf("B\n");
+                    reset_counter(self);
+                    self->state_en = STATE_B;
+                    break;
+
+                case EVENT_TICK:
+                    counter_inc(self);
+                    break;
+            }
+            if (after(self, 3))
+            {
+                printf("Timeout\n");
+                save_last_state(self);
+                self->state_en = STATE_D;
+            }
+            break;
+
+
+        case STATE_B:
+            switch(event_en)
+            {
+                case EVENT_SPACE:
+                    reset_counter(self);
+                    if (double_space(self, 0.5))
+                    {
+                        printf("C\n");
+                        reset_counter(self);
+                        self->state_en = STATE_C;
+                    }
+                    break;
+
+                case EVENT_TICK:
+                    counter_inc(self);
+                    break;
+            }
+            if (after(self, 3))
+            {
+                printf("Timeout\n");
+                save_last_state(self);
+                self->state_en = STATE_D;
+            }
+            break;
+
+
+        case STATE_C:
+            switch(event_en)
+            {
+                case EVENT_SPACE:
+                    printf("A\n");
+                    reset_counter(self);
+                    self->state_en = STATE_A;
+                    break;
+
+                case EVENT_TICK:
+                    counter_inc(self);
+                    break;
+            }
+            if (after(self, 3))
+            {
+                printf("Timeout\n");
+                save_last_state(self);
+                self->state_en = STATE_D;
+            }
+            break;
+
+
+        case STATE_D:
+            switch(event_en)
+            {
+                case EVENT_ENTER:
+                    printf("Resume\n");
+                    reset_counter(self);
+                    self->state_en = recall_last_state(self);
+                    break;
+            }
+            break;
+
+
+    }
+
+    if (EVENT_EXIT == event_en)
+    {
+        self->exit_b = true;
+    }
+}
+

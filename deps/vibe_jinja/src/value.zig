@@ -544,7 +544,7 @@ pub const Value = union(enum) {
             .string => |string| allocator.dupe(u8, string),
             .markup => |markup| allocator.dupe(u8, markup.content),
             .integer => |integer| std.fmt.allocPrint(allocator, "{d}", .{integer}),
-            .float => |float| std.fmt.allocPrint(allocator, "{d}", .{float}),
+            .float => |float| floatToString(allocator, float),
             .boolean => |boolean| allocator.dupe(u8, if (boolean) "true" else "false"),
             .undefined => |undefined_value| {
                 undefined_value.logAccess("toString");
@@ -1065,9 +1065,54 @@ pub const List = struct {
     }
 };
 
-/// Dict type for Jinja dictionaries/maps
+/// Format a float like Python's str()/repr() (vendored patch): shortest
+/// round-trip digits, "295.0" for whole numbers, exponent notation outside
+/// [1e-4, 1e16) as "1e+16" / "1.5e-05", and "nan", "inf", "-inf".
+fn floatToString(allocator: std.mem.Allocator, float: f64) std.mem.Allocator.Error![]const u8 {
+    if (std.math.isNan(float)) return allocator.dupe(u8, "nan");
+    if (std.math.isInf(float)) return allocator.dupe(u8, if (float > 0) "inf" else "-inf");
+
+    const magnitude = @abs(float);
+    if (magnitude != 0 and (magnitude >= 1e16 or magnitude < 1e-4)) {
+        var buf: [64]u8 = undefined;
+        // An f64 in scientific notation always fits in 64 bytes.
+        const scientific = std.fmt.bufPrint(&buf, "{e}", .{float}) catch unreachable;
+        const e_index = std.mem.indexOfScalar(u8, scientific, 'e').?;
+        const mantissa = scientific[0..e_index];
+        const exponent = std.fmt.parseInt(i32, scientific[e_index + 1 ..], 10) catch unreachable;
+        const sign: u8 = if (exponent < 0) '-' else '+';
+        return std.fmt.allocPrint(allocator, "{s}e{c}{d:0>2}", .{ mantissa, sign, @abs(exponent) });
+    }
+
+    const plain = try std.fmt.allocPrint(allocator, "{d}", .{float});
+    if (std.mem.indexOfAny(u8, plain, ".e") != null) return plain;
+    defer allocator.free(plain);
+    return std.fmt.allocPrint(allocator, "{s}.0", .{plain});
+}
+
+test "floatToString matches Python" {
+    const cases = [_]struct { f64, []const u8 }{
+        .{ 295.0, "295.0" },
+        .{ -165.0, "-165.0" },
+        .{ 0.0, "0.0" },
+        .{ 38.000000000000014, "38.000000000000014" },
+        .{ 0.5, "0.5" },
+        .{ 1e16, "1e+16" },
+        .{ 1.5e-5, "1.5e-05" },
+        .{ 1.2345e20, "1.2345e+20" },
+        .{ 0.0001, "0.0001" },
+    };
+    for (cases) |c| {
+        const s = try floatToString(std.testing.allocator, c[0]);
+        defer std.testing.allocator.free(s);
+        try std.testing.expectEqualStrings(c[1], s);
+    }
+}
+
+/// Dict type for Jinja dictionaries/maps. Keeps insertion order, like
+/// Python dicts (vendored patch).
 pub const Dict = struct {
-    map: std.StringHashMap(Value),
+    map: std.StringArrayHashMapUnmanaged(Value),
     allocator: std.mem.Allocator,
 
     const Self = @This();
@@ -1075,7 +1120,7 @@ pub const Dict = struct {
     /// Initialize a new dictionary
     pub fn init(allocator: std.mem.Allocator) Self {
         return Self{
-            .map = std.StringHashMap(Value).init(allocator),
+            .map = .empty,
             .allocator = allocator,
         };
     }
@@ -1087,23 +1132,21 @@ pub const Dict = struct {
             allocator.free(entry.key_ptr.*);
             entry.value_ptr.*.deinit(allocator);
         }
-        self.map.deinit();
+        self.map.deinit(allocator);
         allocator.destroy(self);
     }
 
-    /// Set a key-value pair
+    /// Set a key-value pair. Overwriting an existing key keeps its position.
     pub fn set(self: *Self, key: []const u8, value: Value) !void {
-        const key_copy = try self.allocator.dupe(u8, key);
-        errdefer self.allocator.free(key_copy);
-
-        // Remove old value if exists
-        if (self.map.fetchRemove(key_copy)) |old| {
-            self.allocator.free(old.key);
-            var old_val = old.value;
-            old_val.deinit(self.allocator);
+        if (self.map.getPtr(key)) |existing| {
+            existing.deinit(self.allocator);
+            existing.* = value;
+            return;
         }
 
-        try self.map.put(key_copy, value);
+        const key_copy = try self.allocator.dupe(u8, key);
+        errdefer self.allocator.free(key_copy);
+        try self.map.put(self.allocator, key_copy, value);
     }
 
     /// Get a value by key

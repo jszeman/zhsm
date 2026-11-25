@@ -1,0 +1,26 @@
+{
+  "drawing": "golden/crf_test_chsm_test_machine4.drawing.json",
+  "template": "chsm_c_template.jinja",
+  "search_path": [
+    "templates/builtin",
+    "templates/crf_test"
+  ],
+  "template_params": {
+    "init_signal": "C_SIG_INIT",
+    "signal_prefix": "TEST_SIG_",
+    "switch_variable": "e_pst->sig",
+    "func_params": "chsm_tst *self, const cevent_tst *e_pst",
+    "func_args": "self, e_pst",
+    "include_list": [
+      "chsm.h",
+      "cevent.h",
+      "chsm_test_functions2.h",
+      "chsm_test_machine.h"
+    ],
+    "func_return_type": "chsm_result_ten",
+    "transition_func": "chsm_transition",
+    "ignore_func": "chsm_ignored",
+    "top_func": "__top__4"
+  },
+  "raw_data": false
+}

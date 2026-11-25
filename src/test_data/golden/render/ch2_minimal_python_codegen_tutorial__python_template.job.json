@@ -1,0 +1,12 @@
+{
+  "drawing": "golden/ch2_minimal_python_codegen_tutorial.drawing.json",
+  "template": "python_template.jinja",
+  "search_path": [
+    "templates/builtin",
+    "templates/doc_ch2_minimal_python_codegen"
+  ],
+  "template_params": {
+    "class_name": "MyStateMachine"
+  },
+  "raw_data": false
+}

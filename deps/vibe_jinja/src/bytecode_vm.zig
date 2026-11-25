@@ -537,8 +537,14 @@ pub const BytecodeVM = struct {
                     return exceptions.TemplateError.RuntimeError;
                 };
 
-                // Apply filter with arguments and kwargs
-                const result = try filter.func(self.allocator, val, args, &kwargs, self.context, self.environment);
+                // 'sep'.join(items) compiles to APPLY_FILTER join on the
+                // separator; apply it as items|join('sep') (vendored patch).
+                var separator = [_]Value{val};
+                const result = if (std.mem.eql(u8, filter_name, "join") and val == .string and args.len == 1 and args[0] == .list)
+                    try filter.func(self.allocator, args[0], &separator, &kwargs, self.context, self.environment)
+                else
+                    // Apply filter with arguments and kwargs
+                    try filter.func(self.allocator, val, args, &kwargs, self.context, self.environment);
                 try self.stack.append(self.allocator, result);
             },
             // Phase 5: Specialized inline filter opcodes (no lookup overhead)

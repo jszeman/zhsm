@@ -1,0 +1,24 @@
+{
+  "drawing": "golden/crf_test_chsm_simple_machine.drawing.json",
+  "template": "chsm_c_template.jinja",
+  "search_path": [
+    "templates/builtin",
+    "templates/crf_test"
+  ],
+  "template_params": {
+    "init_signal": "SMPL_SIG_INIT",
+    "signal_prefix": "SMPL_SIG_",
+    "switch_variable": "e_u32",
+    "func_params": "void *self, uint32_t e_u32",
+    "func_args": "self, e_u32",
+    "include_list": [
+      "chsm_simple_machine.h",
+      "chsm_simple_machine_functions.h"
+    ],
+    "func_return_type": "void",
+    "transition_func": "SIMPLE_SM_SET_STATE",
+    "ignore_func": "",
+    "top_func": "simple_machine_callback"
+  },
+  "raw_data": false
+}

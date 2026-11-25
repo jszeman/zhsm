@@ -212,6 +212,25 @@ pub fn build(b: *std.Build) void {
     };
     test_step.dependOn(test_golden_step);
 
+    // Golden render tests: render the real templates with the Zig IR and
+    // compare with the output of the old Python generator.
+    const render_exe = b.addExecutable(.{
+        .name = "render_golden",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/render_golden.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "vibe_jinja", .module = vibe_jinja.module("vibe_jinja") },
+            },
+        }),
+    });
+    const test_render_step = b.step("test-render", "Render templates and compare with the Python output");
+    addRenderCases(b, render_exe, test_render_step) catch |err| {
+        std.debug.panic("failed to list render test cases: {t}", .{err});
+    };
+    test_step.dependOn(test_render_step);
+
     exe.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
     mod_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
     exe_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
@@ -220,30 +239,54 @@ pub fn build(b: *std.Build) void {
 const golden_dir = "src/test_data/golden";
 const drawing_suffix = ".drawing.json";
 
-/// Add one run of the golden checker per `<name>.drawing.json` fixture.
-fn addGoldenCases(b: *std.Build, golden_exe: *std.Build.Step.Compile, step: *std.Build.Step) !void {
+const render_dir = "src/test_data/golden/render";
+const job_suffix = ".job.json";
+
+/// Sorted names of the files in `dir` ending with `suffix`, without it.
+fn listFixtures(b: *std.Build, dir_path: []const u8, suffix: []const u8) ![]const []const u8 {
     const io = b.graph.io;
-    var dir = try b.build_root.handle.openDir(io, golden_dir, .{ .iterate = true });
+    var dir = try b.build_root.handle.openDir(io, dir_path, .{ .iterate = true });
     defer dir.close(io);
 
     var names: std.ArrayList([]const u8) = .empty;
     var it = dir.iterate();
     while (try it.next(io)) |entry| {
-        if (entry.kind != .file or !std.mem.endsWith(u8, entry.name, drawing_suffix)) continue;
-        try names.append(b.allocator, b.dupe(entry.name[0 .. entry.name.len - drawing_suffix.len]));
+        if (entry.kind != .file or !std.mem.endsWith(u8, entry.name, suffix)) continue;
+        try names.append(b.allocator, b.dupe(entry.name[0 .. entry.name.len - suffix.len]));
     }
     std.mem.sort([]const u8, names.items, {}, struct {
         fn lessThan(_: void, a: []const u8, c: []const u8) bool {
             return std.mem.lessThan(u8, a, c);
         }
     }.lessThan);
+    return names.items;
+}
 
-    for (names.items) |name| {
+/// Add one run of the golden checker per `<name>.drawing.json` fixture.
+fn addGoldenCases(b: *std.Build, golden_exe: *std.Build.Step.Compile, step: *std.Build.Step) !void {
+    for (try listFixtures(b, golden_dir, drawing_suffix)) |name| {
         const run = b.addRunArtifact(golden_exe);
         run.setName(b.fmt("golden {s}", .{name}));
         run.addFileArg(b.path(b.fmt("{s}/{s}.drawing.json", .{ golden_dir, name })));
         run.addFileArg(b.path(b.fmt("{s}/{s}.ir.json", .{ golden_dir, name })));
         if (b.args) |args| run.addArgs(args);
+        run.expectExitCode(0);
+        step.dependOn(&run.step);
+    }
+}
+
+/// Add one render check per `<name>.job.json` fixture.
+fn addRenderCases(b: *std.Build, render_exe: *std.Build.Step.Compile, step: *std.Build.Step) !void {
+    for (try listFixtures(b, render_dir, job_suffix)) |name| {
+        const run = b.addRunArtifact(render_exe);
+        run.setName(b.fmt("render {s}", .{name}));
+        run.addDirectoryArg(b.path("src/test_data"));
+        run.addFileArg(b.path(b.fmt("{s}/{s}.job.json", .{ render_dir, name })));
+        run.addFileArg(b.path(b.fmt("{s}/{s}.out", .{ render_dir, name })));
+        if (b.args) |args| run.addArgs(args);
+        // Templates and drawings are read through the directory argument,
+        // which the cache does not track, so always run.
+        run.has_side_effects = true;
         run.expectExitCode(0);
         step.dependOn(&run.step);
     }

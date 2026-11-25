@@ -267,6 +267,8 @@ pub const BuiltinFilterMap = std.StaticStringMap(FilterFn).initComptime(.{
     .{ "max", BuiltinFilters.max },
     .{ "dictsort", BuiltinFilters.dictsort },
     .{ "items", BuiltinFilters.items },
+    .{ "keys", BuiltinFilters.keys },
+    .{ "values", BuiltinFilters.values },
     .{ "count", BuiltinFilters.count },
     .{ "filesizeformat", BuiltinFilters.filesizeformat },
     .{ "groupby", BuiltinFilters.groupby },
@@ -799,41 +801,46 @@ pub const BuiltinFilters = struct {
 
     /// Indent lines with prefix
     pub fn indent(allocator: std.mem.Allocator, val: Value, args: []Value, kwargs: *const std.StringHashMap(Value), ctx: ?*anyopaque, env: ?*anyopaque) !Value {
-        _ = kwargs;
+        // Jinja2 semantics (vendored patch): indent(width=4, first=False,
+        // blank=False). `width` is a number of spaces or a prefix string,
+        // the first line and blank lines are not indented by default.
         _ = ctx;
         _ = env;
 
         const str = try val.toString(allocator);
         defer allocator.free(str);
 
-        const prefix_str = if (args.len > 0) (try args[0].toString(allocator)) else "    ";
-        defer if (args.len > 0) allocator.free(prefix_str);
-        const prefix = if (args.len > 0) prefix_str else "    ";
+        const width_arg: ?Value = kwargs.get("width") orelse if (args.len > 0) args[0] else null;
+        const indent_first = if (kwargs.get("first")) |v| try v.isTruthy() else if (args.len > 1) try args[1].isTruthy() else false;
+        const indent_blank = if (kwargs.get("blank")) |v| try v.isTruthy() else if (args.len > 2) try args[2].isTruthy() else false;
+
+        var prefix_buf = std.ArrayList(u8).empty;
+        defer prefix_buf.deinit(allocator);
+        if (width_arg) |w| switch (w) {
+            .integer => |n| try prefix_buf.appendNTimes(allocator, ' ', @intCast(@max(n, 0))),
+            else => {
+                const p = try w.toString(allocator);
+                defer allocator.free(p);
+                try prefix_buf.appendSlice(allocator, p);
+            },
+        } else try prefix_buf.appendNTimes(allocator, ' ', 4);
+        const prefix = prefix_buf.items;
 
         var result = std.ArrayList(u8).empty;
         defer result.deinit(allocator);
 
-        var line_start: usize = 0;
-        var is_first_line = true;
-
-        for (str, 0..) |c, i| {
-            if (c == '\n') {
-                if (!is_first_line) {
-                    try result.appendSlice(allocator, prefix);
-                }
-                try result.appendSlice(allocator, str[line_start .. i + 1]);
-                line_start = i + 1;
-                is_first_line = false;
-            }
+        // Like Python's (s + "\n").splitlines(): a trailing newline does not
+        // start an extra line.
+        const body = if (std.mem.endsWith(u8, str, "\n")) str[0 .. str.len - 1] else str;
+        var lines = std.mem.splitScalar(u8, body, '\n');
+        var index: usize = 0;
+        while (lines.next()) |line| : (index += 1) {
+            if (index > 0) try result.append(allocator, '\n');
+            const indent_line = if (index == 0) indent_first else (indent_blank or line.len > 0);
+            if (indent_line) try result.appendSlice(allocator, prefix);
+            try result.appendSlice(allocator, line);
         }
-
-        // Last line
-        if (line_start < str.len) {
-            if (!is_first_line) {
-                try result.appendSlice(allocator, prefix);
-            }
-            try result.appendSlice(allocator, str[line_start..]);
-        }
+        if (body.len < str.len) try result.append(allocator, '\n');
 
         return Value{ .string = try result.toOwnedSlice(allocator) };
     }
@@ -1548,7 +1555,6 @@ pub const BuiltinFilters = struct {
 
     /// Stable O(n log n) sequence sort with keys computed once per item.
     pub fn sort(allocator: std.mem.Allocator, val: Value, args: []Value, kwargs: *const std.StringHashMap(Value), ctx: ?*anyopaque, env: ?*anyopaque) !Value {
-        _ = kwargs;
         _ = ctx;
         _ = env;
 
@@ -1561,6 +1567,13 @@ pub const BuiltinFilters = struct {
         // Preserve the prior convenience form where a lone string is the attribute.
         for (args) |arg| if (arg == .string) {
             attribute = arg.string;
+        };
+        // Keyword arguments, as in Jinja2's sort(reverse, case_sensitive,
+        // attribute) (vendored patch).
+        if (kwargs.get("reverse")) |v| reverse_order = try v.isTruthy();
+        if (kwargs.get("case_sensitive")) |v| case_sensitive = try v.isTruthy();
+        if (kwargs.get("attribute")) |v| if (v == .string) {
+            attribute = v.string;
         };
 
         if (val != .list) return val;
@@ -1873,6 +1886,44 @@ pub const BuiltinFilters = struct {
                 return Value{ .list = result_list };
             },
         };
+    }
+
+    /// Keys of a dict, in insertion order (vendored patch: dict.keys()).
+    pub fn keys(allocator: std.mem.Allocator, val: Value, args: []Value, kwargs: *const std.StringHashMap(Value), ctx: ?*anyopaque, env: ?*anyopaque) !Value {
+        _ = args;
+        _ = kwargs;
+        _ = ctx;
+        _ = env;
+
+        const d = switch (val) {
+            .dict => |d| d,
+            else => return exceptions.TemplateError.RuntimeError,
+        };
+        const result_list = try createList(allocator, d.map.count());
+        errdefer (Value{ .list = result_list }).deinit(allocator);
+        for (d.map.keys()) |key| {
+            result_list.items.appendAssumeCapacity(Value{ .string = try allocator.dupe(u8, key) });
+        }
+        return Value{ .list = result_list };
+    }
+
+    /// Values of a dict, in insertion order (vendored patch: dict.values()).
+    pub fn values(allocator: std.mem.Allocator, val: Value, args: []Value, kwargs: *const std.StringHashMap(Value), ctx: ?*anyopaque, env: ?*anyopaque) !Value {
+        _ = args;
+        _ = kwargs;
+        _ = ctx;
+        _ = env;
+
+        const d = switch (val) {
+            .dict => |d| d,
+            else => return exceptions.TemplateError.RuntimeError,
+        };
+        const result_list = try createList(allocator, d.map.count());
+        errdefer (Value{ .list = result_list }).deinit(allocator);
+        for (d.map.values()) |item| {
+            result_list.items.appendAssumeCapacity(try item.deepCopy(allocator));
+        }
+        return Value{ .list = result_list };
     }
 
     // ============================================================================
