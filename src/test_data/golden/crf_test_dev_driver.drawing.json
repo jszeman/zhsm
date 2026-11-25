@@ -1,0 +1,385 @@
+{
+  "data": {
+    "states": {
+      "__top__": {
+        "pos": [
+          -100000000,
+          -100000000
+        ],
+        "size": [
+          200000000,
+          200000000
+        ],
+        "title": "__top__",
+        "text": [],
+        "connectors": [],
+        "parent": null,
+        "children": [
+          "state_0",
+          "state_1",
+          "istate_0"
+        ],
+        "type": "top"
+      },
+      "state_0": {
+        "pos": [
+          35,
+          41
+        ],
+        "size": [
+          15,
+          26
+        ],
+        "title": "idle",
+        "text": [
+          "entry/",
+          "exit/",
+          "init/ dev_drv_init()"
+        ],
+        "connectors": [
+          "conn_1",
+          "conn_5",
+          "conn_6",
+          "conn_8",
+          "conn_11",
+          "conn_3"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "normal"
+      },
+      "state_1": {
+        "pos": [
+          77,
+          41
+        ],
+        "size": [
+          18,
+          26
+        ],
+        "title": "wait_response",
+        "text": [
+          "entry/ start_timer()",
+          "exit/",
+          "RECEIVE/ insert_data()",
+          "TICK_1MS/ inc_timer()"
+        ],
+        "connectors": [
+          "conn_4",
+          "conn_7",
+          "conn_9",
+          "conn_10",
+          "conn_2"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "normal"
+      },
+      "istate_0": {
+        "pos": [
+          36,
+          35
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "title": "istate_0",
+        "text": [
+          "entry/",
+          "exit/"
+        ],
+        "connectors": [
+          "conn_0"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "initial"
+      }
+    },
+    "connectors": {
+      "conn_0": {
+        "parent": "istate_0",
+        "offset": 0,
+        "side": "all",
+        "dir": "out",
+        "transition": "trans_0"
+      },
+      "conn_1": {
+        "parent": "state_0",
+        "offset": 7,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_0"
+      },
+      "conn_4": {
+        "parent": "state_1",
+        "offset": 13,
+        "side": "left",
+        "dir": "out",
+        "transition": "trans_2"
+      },
+      "conn_5": {
+        "parent": "state_0",
+        "offset": 13,
+        "side": "right",
+        "dir": "in",
+        "transition": "trans_2"
+      },
+      "conn_6": {
+        "parent": "state_0",
+        "offset": 5,
+        "side": "right",
+        "dir": "out",
+        "transition": "trans_3"
+      },
+      "conn_7": {
+        "parent": "state_1",
+        "offset": 5,
+        "side": "left",
+        "dir": "in",
+        "transition": "trans_3"
+      },
+      "conn_8": {
+        "parent": "state_0",
+        "offset": 8,
+        "side": "right",
+        "dir": "out",
+        "transition": "trans_4"
+      },
+      "conn_9": {
+        "parent": "state_1",
+        "offset": 8,
+        "side": "left",
+        "dir": "in",
+        "transition": "trans_4"
+      },
+      "conn_10": {
+        "parent": "state_1",
+        "offset": 16,
+        "side": "left",
+        "dir": "out",
+        "transition": "trans_5"
+      },
+      "conn_11": {
+        "parent": "state_0",
+        "offset": 16,
+        "side": "right",
+        "dir": "in",
+        "transition": "trans_5"
+      },
+      "conn_2": {
+        "parent": "state_1",
+        "offset": 19,
+        "side": "left",
+        "dir": "out",
+        "transition": "trans_1"
+      },
+      "conn_3": {
+        "parent": "state_0",
+        "offset": 19,
+        "side": "right",
+        "dir": "in",
+        "transition": "trans_1"
+      }
+    },
+    "transitions": {
+      "trans_0": {
+        "start": "conn_0",
+        "end": "conn_1",
+        "vertices": [
+          [
+            36,
+            35
+          ],
+          [
+            42,
+            35
+          ],
+          [
+            42,
+            41
+          ]
+        ],
+        "label": "",
+        "label_offset": [
+          0.5,
+          -0.4
+        ],
+        "label_anchor": 0,
+        "label_pos": [
+          36.5,
+          34.6
+        ]
+      },
+      "trans_2": {
+        "start": "conn_4",
+        "end": "conn_5",
+        "vertices": [
+          [
+            77,
+            54
+          ],
+          [
+            59,
+            54
+          ],
+          [
+            59,
+            54
+          ],
+          [
+            50,
+            54
+          ]
+        ],
+        "label": "CANCEL/ cancel_request()",
+        "label_offset": [
+          0.5,
+          -0.4
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          59.5,
+          53.6
+        ]
+      },
+      "trans_3": {
+        "start": "conn_6",
+        "end": "conn_7",
+        "vertices": [
+          [
+            50,
+            46
+          ],
+          [
+            59,
+            46
+          ],
+          [
+            59,
+            46
+          ],
+          [
+            77,
+            46
+          ]
+        ],
+        "label": "READ/ send_read_request()",
+        "label_offset": [
+          0.5,
+          -0.4
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          59.5,
+          45.6
+        ]
+      },
+      "trans_4": {
+        "start": "conn_8",
+        "end": "conn_9",
+        "vertices": [
+          [
+            50,
+            49
+          ],
+          [
+            59,
+            49
+          ],
+          [
+            59,
+            49
+          ],
+          [
+            77,
+            49
+          ]
+        ],
+        "label": "WRITE/ send_write_request()",
+        "label_offset": [
+          0.5,
+          -0.4
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          59.5,
+          48.6
+        ]
+      },
+      "trans_5": {
+        "start": "conn_10",
+        "end": "conn_11",
+        "vertices": [
+          [
+            77,
+            57
+          ],
+          [
+            59,
+            57
+          ],
+          [
+            59,
+            57
+          ],
+          [
+            50,
+            57
+          ]
+        ],
+        "label": "[timeout()]",
+        "label_offset": [
+          0.5,
+          -0.4
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          59.5,
+          56.6
+        ]
+      },
+      "trans_1": {
+        "start": "conn_2",
+        "end": "conn_3",
+        "vertices": [
+          [
+            77,
+            60
+          ],
+          [
+            59,
+            60
+          ],
+          [
+            59,
+            60
+          ],
+          [
+            50,
+            60
+          ]
+        ],
+        "label": "[response_complete()]",
+        "label_offset": [
+          0.5,
+          -0.4
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          59.5,
+          59.6
+        ]
+      }
+    },
+    "notes": {},
+    "view": {
+      "translate": [
+        10,
+        10
+      ],
+      "scale": 10
+    }
+  }
+}

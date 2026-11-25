@@ -1,0 +1,538 @@
+{
+  "data": {
+    "states": {
+      "__top__": {
+        "pos": [
+          -10004,
+          -9997
+        ],
+        "size": [
+          20000,
+          20000
+        ],
+        "title": "__top__",
+        "text": [],
+        "connectors": [],
+        "parent": null,
+        "children": [
+          "state_3",
+          "state_5",
+          "istate_1"
+        ],
+        "type": "top"
+      },
+      "state_0": {
+        "pos": [
+          10,
+          14
+        ],
+        "size": [
+          15,
+          6
+        ],
+        "title": "A",
+        "text": [
+          "entry/ print(\"A\")"
+        ],
+        "connectors": [
+          "conn_2",
+          "conn_1",
+          "conn_9"
+        ],
+        "parent": "state_3",
+        "children": [],
+        "type": "normal"
+      },
+      "state_1": {
+        "pos": [
+          10,
+          26
+        ],
+        "size": [
+          15,
+          8
+        ],
+        "title": "B",
+        "text": [
+          "entry/ print(\"B\")",
+          "SPACE/ reset_timer()"
+        ],
+        "connectors": [
+          "conn_3",
+          "conn_4"
+        ],
+        "parent": "state_3",
+        "children": [],
+        "type": "normal"
+      },
+      "state_2": {
+        "pos": [
+          10,
+          39
+        ],
+        "size": [
+          15,
+          6
+        ],
+        "title": "C",
+        "text": [
+          "entry/ print(\"C\")"
+        ],
+        "connectors": [
+          "conn_5",
+          "conn_8"
+        ],
+        "parent": "state_3",
+        "children": [],
+        "type": "normal"
+      },
+      "state_3": {
+        "pos": [
+          4,
+          3
+        ],
+        "size": [
+          31,
+          54
+        ],
+        "title": "D",
+        "text": [
+          "entry/ {print(\"D\"); reset_timer()}",
+          "exit/ save_history(self.state_func)"
+        ],
+        "connectors": [
+          "conn_7",
+          "conn_10"
+        ],
+        "parent": "__top__",
+        "children": [
+          "state_0",
+          "state_1",
+          "state_2",
+          "istate_0",
+          "state_4"
+        ],
+        "type": "normal"
+      },
+      "istate_0": {
+        "pos": [
+          17,
+          11
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "title": "istate_0",
+        "text": [
+          "entry/",
+          "exit/"
+        ],
+        "connectors": [
+          "conn_0"
+        ],
+        "parent": "state_3",
+        "children": [],
+        "type": "initial"
+      },
+      "state_5": {
+        "pos": [
+          41,
+          30
+        ],
+        "size": [
+          15,
+          6
+        ],
+        "title": "E",
+        "text": [
+          "entry/ print(\"Timeout\")"
+        ],
+        "connectors": [
+          "conn_11",
+          "conn_14"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "normal"
+      },
+      "istate_1": {
+        "pos": [
+          19,
+          -1
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "title": "istate_1",
+        "text": [
+          "entry/",
+          "exit/"
+        ],
+        "connectors": [
+          "conn_6"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "initial"
+      },
+      "state_4": {
+        "pos": [
+          10,
+          49
+        ],
+        "size": [
+          15,
+          6
+        ],
+        "title": "history()",
+        "text": [
+          ""
+        ],
+        "connectors": [
+          "conn_15"
+        ],
+        "parent": "state_3",
+        "children": [],
+        "type": "normal"
+      }
+    },
+    "connectors": {
+      "conn_2": {
+        "parent": "state_0",
+        "offset": 12,
+        "side": "bottom",
+        "dir": "out",
+        "transition": "trans_1"
+      },
+      "conn_3": {
+        "parent": "state_1",
+        "offset": 12,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_1"
+      },
+      "conn_4": {
+        "parent": "state_1",
+        "offset": 3,
+        "side": "bottom",
+        "dir": "out",
+        "transition": "trans_2"
+      },
+      "conn_5": {
+        "parent": "state_2",
+        "offset": 3,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_2"
+      },
+      "conn_0": {
+        "parent": "istate_0",
+        "offset": 0,
+        "side": "all",
+        "dir": "out",
+        "transition": "trans_0"
+      },
+      "conn_1": {
+        "parent": "state_0",
+        "offset": 7,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_0"
+      },
+      "conn_8": {
+        "parent": "state_2",
+        "offset": 3,
+        "side": "left",
+        "dir": "out",
+        "transition": "trans_4"
+      },
+      "conn_9": {
+        "parent": "state_0",
+        "offset": 3,
+        "side": "left",
+        "dir": "in",
+        "transition": "trans_4"
+      },
+      "conn_6": {
+        "parent": "istate_1",
+        "offset": 0,
+        "side": "all",
+        "dir": "out",
+        "transition": "trans_3"
+      },
+      "conn_7": {
+        "parent": "state_3",
+        "offset": 15,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_3"
+      },
+      "conn_10": {
+        "parent": "state_3",
+        "offset": 13,
+        "side": "right",
+        "dir": "out",
+        "transition": "trans_5"
+      },
+      "conn_11": {
+        "parent": "state_5",
+        "offset": 7,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_5"
+      },
+      "conn_14": {
+        "parent": "state_5",
+        "offset": 7,
+        "side": "bottom",
+        "dir": "out",
+        "transition": "trans_7"
+      },
+      "conn_15": {
+        "parent": "state_4",
+        "offset": 3,
+        "side": "right",
+        "dir": "in",
+        "transition": "trans_7"
+      }
+    },
+    "transitions": {
+      "trans_1": {
+        "start": "conn_2",
+        "end": "conn_3",
+        "vertices": [
+          [
+            22,
+            20
+          ],
+          [
+            22,
+            23
+          ],
+          [
+            22,
+            23
+          ],
+          [
+            22,
+            26
+          ]
+        ],
+        "label": "SPACE/ reset_timer()",
+        "label_offset": [
+          0.5,
+          0.20000000000000284
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          22.5,
+          23.200000000000003
+        ]
+      },
+      "trans_2": {
+        "start": "conn_4",
+        "end": "conn_5",
+        "vertices": [
+          [
+            13,
+            34
+          ],
+          [
+            13,
+            35
+          ],
+          [
+            13,
+            35
+          ],
+          [
+            13,
+            39
+          ]
+        ],
+        "label": "SPACE [double_space(0.5)]",
+        "label_offset": [
+          0.5,
+          1.4000000000000057
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          13.5,
+          36.400000000000006
+        ]
+      },
+      "trans_0": {
+        "start": "conn_0",
+        "end": "conn_1",
+        "vertices": [
+          [
+            17,
+            11
+          ],
+          [
+            17,
+            11
+          ],
+          [
+            17,
+            14
+          ]
+        ],
+        "label": "",
+        "label_offset": [
+          0.5,
+          1.0999999999999996
+        ],
+        "label_anchor": 1,
+        "label_pos": [
+          17.5,
+          12.1
+        ]
+      },
+      "trans_4": {
+        "start": "conn_8",
+        "end": "conn_9",
+        "vertices": [
+          [
+            10,
+            42
+          ],
+          [
+            7,
+            42
+          ],
+          [
+            7,
+            17
+          ],
+          [
+            10,
+            17
+          ]
+        ],
+        "label": "SPACE/ reset_timer()",
+        "label_offset": [
+          0.5,
+          -18.599999999999994
+        ],
+        "label_anchor": 1,
+        "label_pos": [
+          7.5,
+          23.400000000000006
+        ]
+      },
+      "trans_3": {
+        "start": "conn_6",
+        "end": "conn_7",
+        "vertices": [
+          [
+            19,
+            -1
+          ],
+          [
+            19,
+            -1
+          ],
+          [
+            19,
+            3
+          ]
+        ],
+        "label": "",
+        "label_offset": [
+          0.5,
+          1.6
+        ],
+        "label_anchor": 1,
+        "label_pos": [
+          19.5,
+          0.6000000000000001
+        ]
+      },
+      "trans_5": {
+        "start": "conn_10",
+        "end": "conn_11",
+        "vertices": [
+          [
+            35,
+            16
+          ],
+          [
+            48,
+            16
+          ],
+          [
+            48,
+            30
+          ]
+        ],
+        "label": "[timeout(3)]",
+        "label_offset": [
+          4,
+          -0.40000000000000036
+        ],
+        "label_anchor": 0,
+        "label_pos": [
+          39,
+          15.6
+        ]
+      },
+      "trans_7": {
+        "start": "conn_14",
+        "end": "conn_15",
+        "vertices": [
+          [
+            48,
+            36
+          ],
+          [
+            48,
+            52
+          ],
+          [
+            25,
+            52
+          ]
+        ],
+        "label": "ENTER",
+        "label_offset": [
+          -8.5,
+          -0.3999999999999986
+        ],
+        "label_anchor": 1,
+        "label_pos": [
+          39.5,
+          51.6
+        ]
+      }
+    },
+    "notes": {
+      "2": "",
+      "5": "",
+      "sig_0": "Signal 0",
+      "guard()": "Guard function",
+      "func()": "Event handler function",
+      "SPACE": "This event is generated when the user presses the spacebar.",
+      "entry_b()": "",
+      "double_space()": "",
+      "double_space": "Return ture, if the spacebar was pressed twice within the time window given as parameter.",
+      "E": "",
+      "e_entry": "",
+      "timeout": "Return true, if the elapsed time since the last reset_timer call is greater than the time given in the argument.",
+      "b_entry": "",
+      "ENTER": "This event is generated when the user presses the enter button.",
+      "print": "Just print the string parameter in the console.",
+      "reset_timer()": "Save the actual time in an internal variable.",
+      "save_history": "Save the actual state into an internal variable."
+    },
+    "view": {
+      "translate": [
+        10,
+        10
+      ],
+      "scale": 10
+    }
+  }
+}

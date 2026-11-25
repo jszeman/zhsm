@@ -560,6 +560,8 @@ pub const IR = struct {
 test {
     // Pull in the tests of the modules codegen depends on.
     _ = parser;
+    // Not a dependency, but its unit tests have no other home yet.
+    _ = @import("irdiff.zig");
 }
 
 const TUTORIAL_JSON = @embedFile("test_data/tutorial.json");

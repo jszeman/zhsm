@@ -1,0 +1,852 @@
+{
+  "states": {
+    "__top__": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "i2c_master_init",
+              ""
+            ],
+            [
+              "chsm_recall",
+              ""
+            ],
+            [
+              "clear_transaction_info",
+              ""
+            ]
+          ],
+          "target": "state_7",
+          "target_title": "s_idle",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "",
+      "children": [
+        "state_7",
+        "istate_2"
+      ],
+      "title": "__top__",
+      "type": "top",
+      "initial": "state_7"
+    },
+    "state_0": {
+      "signals": {
+        "SIG_I2C_W_TRANSACTION": {
+          "name": "SIG_I2C_W_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "store_transaction_info",
+                  ""
+                ],
+                [
+                  "i2c_master_start_tx",
+                  ""
+                ]
+              ],
+              "target": "state_2",
+              "target_title": "s_write",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_R_TRANSACTION": {
+          "name": "SIG_I2C_R_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "store_transaction_info",
+                  ""
+                ],
+                [
+                  "i2c_master_start_rx",
+                  ""
+                ]
+              ],
+              "target": "state_3",
+              "target_title": "s_read",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_WR_TRANSACTION": {
+          "name": "SIG_I2C_WR_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "store_transaction_info",
+                  ""
+                ],
+                [
+                  "i2c_master_start_tx",
+                  ""
+                ]
+              ],
+              "target": "state_4",
+              "target_title": "s_wr_write",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "clear_transaction_info",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_idle",
+      "type": "normal",
+      "num": 0,
+      "parent_title": "__top__"
+    },
+    "state_2": {
+      "signals": {
+        "SIG_I2C_WRITE_SUCCESS": {
+          "name": "SIG_I2C_WRITE_SUCCESS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_success_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_W_TRANSACTION": {
+          "name": "SIG_I2C_W_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_R_TRANSACTION": {
+          "name": "SIG_I2C_R_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_WR_TRANSACTION": {
+          "name": "SIG_I2C_WR_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_WRITE_FAIL": {
+          "name": "SIG_I2C_WRITE_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_fail_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_READ_FAIL": {
+          "name": "SIG_I2C_READ_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_fail_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "i2c_master_start_tx",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_write",
+      "type": "normal",
+      "num": 2,
+      "parent_title": "__top__"
+    },
+    "state_3": {
+      "signals": {
+        "SIG_I2C_READ_SUCCESS": {
+          "name": "SIG_I2C_READ_SUCCESS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_success_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_W_TRANSACTION": {
+          "name": "SIG_I2C_W_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_R_TRANSACTION": {
+          "name": "SIG_I2C_R_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_WR_TRANSACTION": {
+          "name": "SIG_I2C_WR_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_WRITE_FAIL": {
+          "name": "SIG_I2C_WRITE_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_fail_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_READ_FAIL": {
+          "name": "SIG_I2C_READ_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_fail_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "i2c_master_start_rx",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_read",
+      "type": "normal",
+      "num": 3,
+      "parent_title": "__top__"
+    },
+    "state_5": {
+      "signals": {
+        "SIG_I2C_WRITE_SUCCESS": {
+          "name": "SIG_I2C_WRITE_SUCCESS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_start_rx",
+                  ""
+                ]
+              ],
+              "target": "state_6",
+              "target_title": "s_wr_read",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_W_TRANSACTION": {
+          "name": "SIG_I2C_W_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_R_TRANSACTION": {
+          "name": "SIG_I2C_R_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_WR_TRANSACTION": {
+          "name": "SIG_I2C_WR_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_WRITE_FAIL": {
+          "name": "SIG_I2C_WRITE_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_fail_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_READ_FAIL": {
+          "name": "SIG_I2C_READ_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_fail_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "i2c_master_start_tx",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_wr_write",
+      "type": "normal",
+      "num": 5,
+      "parent_title": "__top__"
+    },
+    "state_6": {
+      "signals": {
+        "SIG_I2C_READ_SUCCESS": {
+          "name": "SIG_I2C_READ_SUCCESS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_success_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_W_TRANSACTION": {
+          "name": "SIG_I2C_W_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_R_TRANSACTION": {
+          "name": "SIG_I2C_R_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_WR_TRANSACTION": {
+          "name": "SIG_I2C_WR_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_I2C_WRITE_FAIL": {
+          "name": "SIG_I2C_WRITE_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_fail_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_READ_FAIL": {
+          "name": "SIG_I2C_READ_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "i2c_master_send_fail_response",
+                  ""
+                ],
+                [
+                  "i2c_master_stop",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ],
+                [
+                  "clear_transaction_info",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_7",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "i2c_master_start_rx",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_wr_read",
+      "type": "normal",
+      "num": 6,
+      "parent_title": "__top__"
+    }
+  },
+  "user_funcs": [
+    "chsm_defer",
+    "chsm_recall",
+    "clear_transaction_info",
+    "i2c_master_init",
+    "i2c_master_send_fail_response",
+    "i2c_master_send_success_response",
+    "i2c_master_start_rx",
+    "i2c_master_start_tx",
+    "i2c_master_stop",
+    "store_transaction_info"
+  ],
+  "user_guards": [],
+  "user_signals": [
+    "SIG_I2C_READ_FAIL",
+    "SIG_I2C_READ_SUCCESS",
+    "SIG_I2C_R_TRANSACTION",
+    "SIG_I2C_WRITE_FAIL",
+    "SIG_I2C_WRITE_SUCCESS",
+    "SIG_I2C_WR_TRANSACTION",
+    "SIG_I2C_W_TRANSACTION"
+  ],
+  "user_inc_funcs": [],
+  "user_inc_guards": [],
+  "notes": {
+    "start_tx": "Use the driver to start a write sequence, or post a WRITE_FINISHED signal to self, if the write count is 0."
+  },
+  "template_params": {}
+}

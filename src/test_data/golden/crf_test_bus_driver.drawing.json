@@ -1,0 +1,240 @@
+{
+  "data": {
+    "states": {
+      "__top__": {
+        "pos": [
+          -100000000,
+          -100000000
+        ],
+        "size": [
+          200000000,
+          200000000
+        ],
+        "title": "__top__",
+        "text": [],
+        "connectors": [],
+        "parent": null,
+        "children": [
+          "state_0",
+          "state_1",
+          "istate_0"
+        ],
+        "type": "top"
+      },
+      "state_0": {
+        "pos": [
+          20,
+          24
+        ],
+        "size": [
+          20,
+          20
+        ],
+        "title": "idle",
+        "text": [
+          "entry/",
+          "exit/",
+          "SEND_DATA/ send_data()",
+          "TICK_1MS/ emit_event()"
+        ],
+        "connectors": [
+          "conn_0",
+          "conn_3",
+          "conn_5"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "normal"
+      },
+      "state_1": {
+        "pos": [
+          57,
+          24
+        ],
+        "size": [
+          16,
+          18
+        ],
+        "title": "waiting",
+        "text": [
+          "entry/",
+          "exit/"
+        ],
+        "connectors": [
+          "conn_1",
+          "conn_2"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "normal"
+      },
+      "istate_0": {
+        "pos": [
+          29,
+          19
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "title": "istate_0",
+        "text": [
+          "entry/",
+          "exit/"
+        ],
+        "connectors": [
+          "conn_4"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "initial"
+      }
+    },
+    "connectors": {
+      "conn_0": {
+        "parent": "state_0",
+        "offset": 3,
+        "side": "right",
+        "dir": "out",
+        "transition": "trans_0"
+      },
+      "conn_1": {
+        "parent": "state_1",
+        "offset": 3,
+        "side": "left",
+        "dir": "in",
+        "transition": "trans_0"
+      },
+      "conn_2": {
+        "parent": "state_1",
+        "offset": 14,
+        "side": "left",
+        "dir": "out",
+        "transition": "trans_1"
+      },
+      "conn_3": {
+        "parent": "state_0",
+        "offset": 14,
+        "side": "right",
+        "dir": "in",
+        "transition": "trans_1"
+      },
+      "conn_4": {
+        "parent": "istate_0",
+        "offset": 0,
+        "side": "all",
+        "dir": "out",
+        "transition": "trans_2"
+      },
+      "conn_5": {
+        "parent": "state_0",
+        "offset": 9,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_2"
+      }
+    },
+    "transitions": {
+      "trans_0": {
+        "start": "conn_0",
+        "end": "conn_1",
+        "vertices": [
+          [
+            40,
+            27
+          ],
+          [
+            46,
+            27
+          ],
+          [
+            46,
+            27
+          ],
+          [
+            57,
+            27
+          ]
+        ],
+        "label": "START_WAIT",
+        "label_offset": [
+          0.5,
+          -0.4
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          46.5,
+          26.6
+        ]
+      },
+      "trans_1": {
+        "start": "conn_2",
+        "end": "conn_3",
+        "vertices": [
+          [
+            57,
+            38
+          ],
+          [
+            49,
+            38
+          ],
+          [
+            49,
+            38
+          ],
+          [
+            40,
+            38
+          ]
+        ],
+        "label": "STOP_WAIT",
+        "label_offset": [
+          0.5,
+          -0.4
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          49.5,
+          37.6
+        ]
+      },
+      "trans_2": {
+        "start": "conn_4",
+        "end": "conn_5",
+        "vertices": [
+          [
+            29,
+            19
+          ],
+          [
+            29,
+            19
+          ],
+          [
+            29,
+            24
+          ]
+        ],
+        "label": "",
+        "label_offset": [
+          0.5,
+          -0.4
+        ],
+        "label_anchor": 1,
+        "label_pos": [
+          29.5,
+          18.6
+        ]
+      }
+    },
+    "notes": {},
+    "view": {
+      "translate": [
+        10,
+        10
+      ],
+      "scale": 10
+    }
+  }
+}

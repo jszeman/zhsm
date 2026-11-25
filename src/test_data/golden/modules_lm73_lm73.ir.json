@@ -1,0 +1,504 @@
+{
+  "states": {
+    "__top__": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "lm73_init",
+              ""
+            ],
+            [
+              "lm73_reset_timer",
+              ""
+            ],
+            [
+              "lm73_read_id",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_read_id_reg",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "",
+      "children": [
+        "state_0",
+        "istate_0"
+      ],
+      "title": "__top__",
+      "type": "top",
+      "initial": "state_0"
+    },
+    "state_1": {
+      "signals": {
+        "SIG_LM73_READ": {
+          "name": "SIG_LM73_READ",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_start_read",
+                  ""
+                ]
+              ],
+              "target": "state_2",
+              "target_title": "s_reading",
+              "lca": "state_5",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_1ms_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "lm73_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {
+        "lm73_timeout(LM73_READ_PERIOD)": {
+          "guard_func": "lm73_timeout",
+          "guard_param": "LM73_READ_PERIOD",
+          "funcs": [
+            [
+              "lm73_reset_timer",
+              ""
+            ],
+            [
+              "lm73_start_read",
+              ""
+            ]
+          ],
+          "target": "state_2",
+          "target_title": "s_reading",
+          "lca": "state_5",
+          "target_type": "normal"
+        },
+        "lm73_error_count(LM73_MAX_ERROR_COUNT)": {
+          "guard_func": "lm73_error_count",
+          "guard_param": "LM73_MAX_ERROR_COUNT",
+          "funcs": [
+            [
+              "send_offline_event",
+              ""
+            ],
+            [
+              "lm73_reset_timer",
+              ""
+            ],
+            [
+              "lm73_read_id",
+              ""
+            ]
+          ],
+          "target": "state_3",
+          "target_title": "s_read_id_reg",
+          "lca": "state_0",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_idle",
+      "type": "normal",
+      "num": 1,
+      "parent_title": "__top__"
+    },
+    "state_2": {
+      "signals": {
+        "SIG_I2C_RESULT_SUCCESS": {
+          "name": "SIG_I2C_RESULT_SUCCESS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_update_temp",
+                  ""
+                ],
+                [
+                  "lm73_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_1",
+              "target_title": "s_idle",
+              "lca": "state_5",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_RESULT_ADDR_NACK": {
+          "name": "SIG_I2C_RESULT_ADDR_NACK",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_inc_error_counter",
+                  ""
+                ],
+                [
+                  "lm73_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_1",
+              "target_title": "s_idle",
+              "lca": "state_5",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_1ms_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "lm73_start_read",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {
+        "lm73_error_count(LM73_MAX_ERROR_COUNT)": {
+          "guard_func": "lm73_error_count",
+          "guard_param": "LM73_MAX_ERROR_COUNT",
+          "funcs": [
+            [
+              "send_offline_event",
+              ""
+            ],
+            [
+              "lm73_reset_timer",
+              ""
+            ],
+            [
+              "lm73_read_id",
+              ""
+            ]
+          ],
+          "target": "state_3",
+          "target_title": "s_read_id_reg",
+          "lca": "state_0",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_reading",
+      "type": "normal",
+      "num": 2,
+      "parent_title": "__top__"
+    },
+    "state_3": {
+      "signals": {
+        "SIG_I2C_RESULT_SUCCESS": {
+          "name": "SIG_I2C_RESULT_SUCCESS",
+          "guards": {
+            "lm73_id_match()": {
+              "guard_func": "lm73_id_match",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_reset_pointer",
+                  ""
+                ]
+              ],
+              "target": "state_4",
+              "target_title": "s_reset_ptr_reg",
+              "lca": "state_0",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_1ms_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "lm73_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "lm73_read_id",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {
+        "lm73_timeout(LM73_RETRY_TIMEOUT)": {
+          "guard_func": "lm73_timeout",
+          "guard_param": "LM73_RETRY_TIMEOUT",
+          "funcs": [
+            [
+              "lm73_reset_timer",
+              ""
+            ],
+            [
+              "lm73_read_id",
+              ""
+            ]
+          ],
+          "target": "state_3",
+          "target_title": "s_read_id_reg",
+          "lca": "state_0",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_read_id_reg",
+      "type": "normal",
+      "num": 3,
+      "parent_title": "__top__"
+    },
+    "state_4": {
+      "signals": {
+        "SIG_I2C_RESULT_ADDR_NACK": {
+          "name": "SIG_I2C_RESULT_ADDR_NACK",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_reset_timer",
+                  ""
+                ],
+                [
+                  "lm73_read_id",
+                  ""
+                ]
+              ],
+              "target": "state_3",
+              "target_title": "s_read_id_reg",
+              "lca": "state_0",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_RESULT_DATA_NACK": {
+          "name": "SIG_I2C_RESULT_DATA_NACK",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_reset_timer",
+                  ""
+                ],
+                [
+                  "lm73_read_id",
+                  ""
+                ]
+              ],
+              "target": "state_3",
+              "target_title": "s_read_id_reg",
+              "lca": "state_0",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_I2C_RESULT_SUCCESS": {
+          "name": "SIG_I2C_RESULT_SUCCESS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_online_event",
+                  ""
+                ],
+                [
+                  "lm73_start_read",
+                  ""
+                ]
+              ],
+              "target": "state_5",
+              "target_title": "s_reading",
+              "lca": "state_0",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "lm73_1ms_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "lm73_reset_pointer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_reset_ptr_reg",
+      "type": "normal",
+      "num": 4,
+      "parent_title": "__top__"
+    }
+  },
+  "user_funcs": [
+    "lm73_1ms_callback",
+    "lm73_inc_error_counter",
+    "lm73_init",
+    "lm73_read_id",
+    "lm73_reset_pointer",
+    "lm73_reset_timer",
+    "lm73_start_read",
+    "lm73_update_temp",
+    "send_offline_event",
+    "send_online_event"
+  ],
+  "user_guards": [
+    "lm73_id_match"
+  ],
+  "user_signals": [
+    "SIG_I2C_RESULT_ADDR_NACK",
+    "SIG_I2C_RESULT_DATA_NACK",
+    "SIG_I2C_RESULT_SUCCESS",
+    "SIG_LM73_READ",
+    "SIG_SYS_TICK_1ms"
+  ],
+  "user_inc_funcs": [],
+  "user_inc_guards": [
+    "lm73_error_count",
+    "lm73_timeout"
+  ],
+  "notes": {
+    "lm73_update_temp": "- Update the temperature display\n- Send an event with the new value\n- Decrease the error counter",
+    "lm73_reset_timer": "Reset the timer counter.",
+    "lm73_inc_error_counter": "Increase the error counter.",
+    "lm73_1ms_callback": "Increase the timer counter.",
+    "lm73_reset_temp": "Reset the temperature to an undefined/invalid value and send an event with it.",
+    "lm73_start_read": "Send a read transaction to the LM73.",
+    "lm73_error_count": "Return true, if the error counter is greater or equal then the parameter.",
+    "lm73_read_id": "Try to read the ID register from the LM73 by sending a write-read transaction to the I2C master.",
+    "lm73_id_match": "True, if the response data is equal to 0x190. See LM73 datasheet section: 7.5.1.7 Identification Register",
+    "lm73_timeout": "Evaluates to true if the internal timer counter is greater than or equal to the parameter.",
+    "lm73_reset_pointer": "Reset the pointer register in the LM73 to 0, so all subsequent reads will access the temperature register.",
+    "send_online_event": "Send a SIG_LM73_ONLINE event. This can be used to detect successful initialization.",
+    "send_offline_event": "Send a SIG_LM73_OFFLINE event. This can be used to detect communication errors between the module and the I2C slave."
+  },
+  "template_params": {}
+}

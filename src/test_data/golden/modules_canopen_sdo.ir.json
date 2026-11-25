@@ -1,0 +1,1224 @@
+{
+  "states": {
+    "__top__": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "sdo_init",
+              ""
+            ],
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "state_4",
+          "target_title": "s_idle",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "",
+      "children": [
+        "state_4",
+        "istate_2"
+      ],
+      "title": "__top__",
+      "type": "top",
+      "initial": "state_4"
+    },
+    "state_0": {
+      "signals": {
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "process_sdo_request",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_CANOPEN_WAIT_EXP_SDO_UL": {
+          "name": "SIG_CANOPEN_WAIT_EXP_SDO_UL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [],
+              "target": "state_1",
+              "target_title": "s_sdo_wait_exp_ul",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_WAIT_EXP_SDO_DL": {
+          "name": "SIG_CANOPEN_WAIT_EXP_SDO_DL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [],
+              "target": "state_2",
+              "target_title": "s_sdo_wait_exp_dl",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_SEG_DL_START": {
+          "name": "SIG_CANOPEN_SEG_DL_START",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_3",
+              "target_title": "s_sdo_segmented_dl",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_SEG_UL_START": {
+          "name": "SIG_CANOPEN_SEG_UL_START",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_6",
+              "target_title": "s_sdo_segmented_ul",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_BLOCK_UL_START": {
+          "name": "SIG_CANOPEN_BLOCK_UL_START",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_7",
+              "target_title": "s_sdo_block_ul_wait_for_start",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_BLOCK_DL_START": {
+          "name": "SIG_CANOPEN_BLOCK_DL_START",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_11",
+              "target_title": "s_sdo_block_dl_started",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_idle",
+      "type": "normal",
+      "num": 0,
+      "parent_title": "__top__"
+    },
+    "state_1": {
+      "signals": {
+        "SIG_MEM_READ_SUCCESS": {
+          "name": "SIG_MEM_READ_SUCCESS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_sdo_exp_ul_response",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_MEM_READ_FAIL": {
+          "name": "SIG_MEM_READ_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_sdo_exp_ul_abort",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "is_not_abort_request()": {
+              "guard_func": "is_not_abort_request",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            },
+            "is_abort_request()": {
+              "guard_func": "is_abort_request",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {}
+      },
+      "guards": {
+        "sdo_timeout(SDO_TIMEOUT)": {
+          "guard_func": "sdo_timeout",
+          "guard_param": "SDO_TIMEOUT",
+          "funcs": [
+            [
+              "send_sdo_abort",
+              "CO_SDO_ABORT_TIMEOUT"
+            ],
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_idle",
+          "lca": "state_4",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_sdo_wait_exp_ul",
+      "type": "normal",
+      "num": 1,
+      "parent_title": "__top__"
+    },
+    "state_2": {
+      "signals": {
+        "SIG_MEM_READ_SUCCESS": {
+          "name": "SIG_MEM_READ_SUCCESS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_sdo_exp_dl_response",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_MEM_READ_FAIL": {
+          "name": "SIG_MEM_READ_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_sdo_exp_dl_abort",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "is_not_abort_request()": {
+              "guard_func": "is_not_abort_request",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            },
+            "is_abort_request()": {
+              "guard_func": "is_abort_request",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {}
+      },
+      "guards": {
+        "sdo_timeout(SDO_TIMEOUT)": {
+          "guard_func": "sdo_timeout",
+          "guard_param": "SDO_TIMEOUT",
+          "funcs": [
+            [
+              "send_sdo_abort",
+              "CO_SDO_ABORT_TIMEOUT"
+            ],
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_idle",
+          "lca": "state_4",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_sdo_wait_exp_dl",
+      "type": "normal",
+      "num": 2,
+      "parent_title": "__top__"
+    },
+    "state_3": {
+      "signals": {
+        "SIG_CANOPEN_SEG_DL_END": {
+          "name": "SIG_CANOPEN_SEG_DL_END",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "process_dl_segment",
+                  ""
+                ],
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "sdo_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {
+        "sdo_timeout(SDO_TIMEOUT)": {
+          "guard_func": "sdo_timeout",
+          "guard_param": "SDO_TIMEOUT",
+          "funcs": [
+            [
+              "send_sdo_abort",
+              "CO_SDO_ABORT_TIMEOUT"
+            ],
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_idle",
+          "lca": "state_4",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_sdo_segmented_dl",
+      "type": "normal",
+      "num": 3,
+      "parent_title": "__top__"
+    },
+    "state_6": {
+      "signals": {
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "process_ul_segment",
+                  ""
+                ],
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_SEG_UL_END": {
+          "name": "SIG_CANOPEN_SEG_UL_END",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "sdo_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {
+        "sdo_timeout(SDO_TIMEOUT)": {
+          "guard_func": "sdo_timeout",
+          "guard_param": "SDO_TIMEOUT",
+          "funcs": [
+            [
+              "send_sdo_abort",
+              "CO_SDO_ABORT_TIMEOUT"
+            ],
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_idle",
+          "lca": "state_4",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_sdo_segmented_ul",
+      "type": "normal",
+      "num": 6,
+      "parent_title": "__top__"
+    },
+    "state_7": {
+      "signals": {
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "process_ul_block_start",
+                  ""
+                ],
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": "state_10",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_BLOCK_UL_END": {
+          "name": "SIG_CANOPEN_BLOCK_UL_END",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_BLOCK_UL_STARTED": {
+          "name": "SIG_CANOPEN_BLOCK_UL_STARTED",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_next_block",
+                  ""
+                ],
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_8",
+              "target_title": "s_sdo_block_ul_started",
+              "lca": "state_10",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "sdo_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {
+        "sdo_timeout(SDO_TIMEOUT)": {
+          "guard_func": "sdo_timeout",
+          "guard_param": "SDO_TIMEOUT",
+          "funcs": [
+            [
+              "send_sdo_abort",
+              "CO_SDO_ABORT_TIMEOUT"
+            ],
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_idle",
+          "lca": "state_4",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_sdo_block_ul_wait_for_start",
+      "type": "normal",
+      "num": 7,
+      "parent_title": "__top__"
+    },
+    "state_8": {
+      "signals": {
+        "SIG_CANOPEN_BLOCK_UL_END": {
+          "name": "SIG_CANOPEN_BLOCK_UL_END",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "process_ul_block_ack()": {
+              "guard_func": "process_ul_block_ack",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_next_block",
+                  ""
+                ],
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": "state_10",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_BLOCK_UL_FINISH": {
+          "name": "SIG_CANOPEN_BLOCK_UL_FINISH",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_block_finish",
+                  ""
+                ],
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_9",
+              "target_title": "s_sdo_block_ul_finish",
+              "lca": "state_10",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "sdo_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {
+        "sdo_timeout(SDO_TIMEOUT)": {
+          "guard_func": "sdo_timeout",
+          "guard_param": "SDO_TIMEOUT",
+          "funcs": [
+            [
+              "send_sdo_abort",
+              "CO_SDO_ABORT_TIMEOUT"
+            ],
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_idle",
+          "lca": "state_4",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_sdo_block_ul_started",
+      "type": "normal",
+      "num": 8,
+      "parent_title": "__top__"
+    },
+    "state_9": {
+      "signals": {
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "process_block_finish_response",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "sdo_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {
+        "sdo_timeout(SDO_TIMEOUT)": {
+          "guard_func": "sdo_timeout",
+          "guard_param": "SDO_TIMEOUT",
+          "funcs": [
+            [
+              "send_sdo_abort",
+              "CO_SDO_ABORT_TIMEOUT"
+            ],
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_idle",
+          "lca": "state_4",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_sdo_block_ul_finish",
+      "type": "normal",
+      "num": 9,
+      "parent_title": "__top__"
+    },
+    "state_11": {
+      "signals": {
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "process_dl_subblock",
+                  ""
+                ],
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CANOPEN_BLOCK_DL_FINISH": {
+          "name": "SIG_CANOPEN_BLOCK_DL_FINISH",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_12",
+              "target_title": "s_sdo_block_dl_finish",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "sdo_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_sdo_block_dl_started",
+      "type": "normal",
+      "num": 11,
+      "parent_title": "__top__"
+    },
+    "state_12": {
+      "signals": {
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "process_block_dl_end",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "s_idle",
+              "lca": "state_4",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "sdo_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "sdo_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_sdo_block_dl_finish",
+      "type": "normal",
+      "num": 12,
+      "parent_title": "__top__"
+    }
+  },
+  "user_funcs": [
+    "chsm_defer",
+    "chsm_recall",
+    "process_block_dl_end",
+    "process_block_finish_response",
+    "process_dl_segment",
+    "process_dl_subblock",
+    "process_sdo_request",
+    "process_ul_block_start",
+    "process_ul_segment",
+    "sdo_callback",
+    "sdo_init",
+    "sdo_reset_timer",
+    "send_block_finish",
+    "send_next_block",
+    "send_sdo_exp_dl_abort",
+    "send_sdo_exp_dl_response",
+    "send_sdo_exp_ul_abort",
+    "send_sdo_exp_ul_response"
+  ],
+  "user_guards": [
+    "is_abort_request",
+    "is_not_abort_request",
+    "process_ul_block_ack"
+  ],
+  "user_signals": [
+    "SIG_CANOPEN_BLOCK_DL_FINISH",
+    "SIG_CANOPEN_BLOCK_DL_START",
+    "SIG_CANOPEN_BLOCK_UL_END",
+    "SIG_CANOPEN_BLOCK_UL_FINISH",
+    "SIG_CANOPEN_BLOCK_UL_START",
+    "SIG_CANOPEN_BLOCK_UL_STARTED",
+    "SIG_CANOPEN_SEG_DL_END",
+    "SIG_CANOPEN_SEG_DL_START",
+    "SIG_CANOPEN_SEG_UL_END",
+    "SIG_CANOPEN_SEG_UL_START",
+    "SIG_CANOPEN_WAIT_EXP_SDO_DL",
+    "SIG_CANOPEN_WAIT_EXP_SDO_UL",
+    "SIG_CAN_FRAME",
+    "SIG_MEM_READ_FAIL",
+    "SIG_MEM_READ_SUCCESS",
+    "SIG_SYS_TICK_1ms"
+  ],
+  "user_inc_funcs": [
+    "send_sdo_abort"
+  ],
+  "user_inc_guards": [
+    "sdo_timeout"
+  ],
+  "notes": {
+    "sig_0": "Signal 0",
+    "guard": "Guard function",
+    "func": "Event handler function",
+    "process_idle": "Process CAN frame and intiate a transition if waiting is needed."
+  },
+  "template_params": {}
+}

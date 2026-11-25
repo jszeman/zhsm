@@ -192,7 +192,59 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(test_exe_step);
     test_step.dependOn(test_codegen_step);
 
+    // Golden IR tests: compare the Zig IR with the IR produced by the old
+    // Python code generator (fixtures from tools/gen_golden.py). Each case
+    // runs in its own process so a panic only fails that case. Not part of
+    // `test` until the IR reaches parity.
+    const golden_exe = b.addExecutable(.{
+        .name = "golden",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/golden.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "vibe_jinja", .module = vibe_jinja.module("vibe_jinja") },
+            },
+        }),
+    });
+    const test_golden_step = b.step("test-golden", "Compare the IR with the Python reference IR");
+    addGoldenCases(b, golden_exe, test_golden_step) catch |err| {
+        std.debug.panic("failed to list golden test cases: {t}", .{err});
+    };
+
     exe.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
     mod_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
     exe_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
+}
+
+const golden_dir = "src/test_data/golden";
+const drawing_suffix = ".drawing.json";
+
+/// Add one run of the golden checker per `<name>.drawing.json` fixture.
+fn addGoldenCases(b: *std.Build, golden_exe: *std.Build.Step.Compile, step: *std.Build.Step) !void {
+    const io = b.graph.io;
+    var dir = try b.build_root.handle.openDir(io, golden_dir, .{ .iterate = true });
+    defer dir.close(io);
+
+    var names: std.ArrayList([]const u8) = .empty;
+    var it = dir.iterate();
+    while (try it.next(io)) |entry| {
+        if (entry.kind != .file or !std.mem.endsWith(u8, entry.name, drawing_suffix)) continue;
+        try names.append(b.allocator, b.dupe(entry.name[0 .. entry.name.len - drawing_suffix.len]));
+    }
+    std.mem.sort([]const u8, names.items, {}, struct {
+        fn lessThan(_: void, a: []const u8, c: []const u8) bool {
+            return std.mem.lessThan(u8, a, c);
+        }
+    }.lessThan);
+
+    for (names.items) |name| {
+        const run = b.addRunArtifact(golden_exe);
+        run.setName(b.fmt("golden {s}", .{name}));
+        run.addFileArg(b.path(b.fmt("{s}/{s}.drawing.json", .{ golden_dir, name })));
+        run.addFileArg(b.path(b.fmt("{s}/{s}.ir.json", .{ golden_dir, name })));
+        if (b.args) |args| run.addArgs(args);
+        run.expectExitCode(0);
+        step.dependOn(&run.step);
+    }
 }

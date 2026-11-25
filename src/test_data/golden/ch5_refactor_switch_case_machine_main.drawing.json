@@ -1,0 +1,555 @@
+{
+  "data": {
+    "states": {
+      "__top__": {
+        "pos": [
+          -100000000,
+          -100000000
+        ],
+        "size": [
+          200000000,
+          200000000
+        ],
+        "title": "__top__",
+        "text": [],
+        "connectors": [],
+        "parent": null,
+        "children": [
+          "state_0",
+          "state_4",
+          "istate_0",
+          "state_5",
+          "state_6"
+        ],
+        "type": "top"
+      },
+      "state_0": {
+        "pos": [
+          29,
+          9
+        ],
+        "size": [
+          16,
+          6
+        ],
+        "title": "START",
+        "text": [
+          ""
+        ],
+        "connectors": [
+          "conn_1",
+          "conn_2"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "normal"
+      },
+      "state_1": {
+        "pos": [
+          29,
+          27
+        ],
+        "size": [
+          16,
+          12
+        ],
+        "title": "A",
+        "text": [
+          "entry/ {",
+          "    printf(\"A\\n\");",
+          "    reset_counter(self);",
+          "}"
+        ],
+        "connectors": [
+          "conn_3",
+          "conn_4",
+          "conn_11"
+        ],
+        "parent": "state_5",
+        "children": [],
+        "type": "normal"
+      },
+      "state_2": {
+        "pos": [
+          29,
+          43
+        ],
+        "size": [
+          18,
+          16
+        ],
+        "title": "B",
+        "text": [
+          "entry/ {",
+          "    printf(\"B\\n\");",
+          "    reset_counter(self);",
+          "}",
+          "",
+          "SPACE/ reset_counter(self)"
+        ],
+        "connectors": [
+          "conn_5",
+          "conn_8"
+        ],
+        "parent": "state_5",
+        "children": [],
+        "type": "normal"
+      },
+      "state_3": {
+        "pos": [
+          30,
+          68
+        ],
+        "size": [
+          15,
+          13
+        ],
+        "title": "C",
+        "text": [
+          "entry/ {",
+          "    printf(\"C\\n\");",
+          "    reset_counter(self);",
+          "}"
+        ],
+        "connectors": [
+          "conn_9",
+          "conn_10"
+        ],
+        "parent": "state_5",
+        "children": [],
+        "type": "normal"
+      },
+      "state_4": {
+        "pos": [
+          66,
+          27
+        ],
+        "size": [
+          16,
+          12
+        ],
+        "title": "D",
+        "text": [
+          "entry/ {",
+          "    printf(\"Timeout\\n\");",
+          "    save_last_state(self);",
+          "}"
+        ],
+        "connectors": [
+          "conn_7",
+          "conn_12"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "normal"
+      },
+      "istate_0": {
+        "pos": [
+          36,
+          4
+        ],
+        "size": [
+          2,
+          2
+        ],
+        "title": "istate_0",
+        "text": [
+          "entry/",
+          "exit/"
+        ],
+        "connectors": [
+          "conn_0"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "initial"
+      },
+      "state_5": {
+        "pos": [
+          26,
+          18
+        ],
+        "size": [
+          28,
+          69
+        ],
+        "title": "E",
+        "text": [
+          "TICK/ counter_inc(self)"
+        ],
+        "connectors": [
+          "conn_6"
+        ],
+        "parent": "__top__",
+        "children": [
+          "state_1",
+          "state_2",
+          "state_3"
+        ],
+        "type": "normal"
+      },
+      "state_6": {
+        "pos": [
+          66,
+          49
+        ],
+        "size": [
+          16,
+          6
+        ],
+        "title": "recall_last_state(self)",
+        "text": [
+          ""
+        ],
+        "connectors": [
+          "conn_13"
+        ],
+        "parent": "__top__",
+        "children": [],
+        "type": "normal"
+      }
+    },
+    "connectors": {
+      "conn_0": {
+        "parent": "istate_0",
+        "offset": 0,
+        "side": "all",
+        "dir": "out",
+        "transition": "trans_0"
+      },
+      "conn_1": {
+        "parent": "state_0",
+        "offset": 7,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_0"
+      },
+      "conn_2": {
+        "parent": "state_0",
+        "offset": 12,
+        "side": "bottom",
+        "dir": "out",
+        "transition": "trans_1"
+      },
+      "conn_3": {
+        "parent": "state_1",
+        "offset": 12,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_1"
+      },
+      "conn_4": {
+        "parent": "state_1",
+        "offset": 6,
+        "side": "bottom",
+        "dir": "out",
+        "transition": "trans_2"
+      },
+      "conn_5": {
+        "parent": "state_2",
+        "offset": 6,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_2"
+      },
+      "conn_6": {
+        "parent": "state_5",
+        "offset": 15,
+        "side": "right",
+        "dir": "out",
+        "transition": "trans_3"
+      },
+      "conn_7": {
+        "parent": "state_4",
+        "offset": 6,
+        "side": "left",
+        "dir": "in",
+        "transition": "trans_3"
+      },
+      "conn_8": {
+        "parent": "state_2",
+        "offset": 5,
+        "side": "bottom",
+        "dir": "out",
+        "transition": "trans_4"
+      },
+      "conn_9": {
+        "parent": "state_3",
+        "offset": 4,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_4"
+      },
+      "conn_10": {
+        "parent": "state_3",
+        "offset": 4,
+        "side": "bottom",
+        "dir": "out",
+        "transition": "trans_5"
+      },
+      "conn_11": {
+        "parent": "state_1",
+        "offset": 6,
+        "side": "right",
+        "dir": "in",
+        "transition": "trans_5"
+      },
+      "conn_12": {
+        "parent": "state_4",
+        "offset": 2,
+        "side": "bottom",
+        "dir": "out",
+        "transition": "trans_6"
+      },
+      "conn_13": {
+        "parent": "state_6",
+        "offset": 2,
+        "side": "top",
+        "dir": "in",
+        "transition": "trans_6"
+      }
+    },
+    "transitions": {
+      "trans_0": {
+        "start": "conn_0",
+        "end": "conn_1",
+        "vertices": [
+          [
+            36,
+            4
+          ],
+          [
+            36,
+            4
+          ],
+          [
+            36,
+            9
+          ]
+        ],
+        "label": "",
+        "label_offset": [
+          0.5,
+          4.6
+        ],
+        "label_anchor": 1,
+        "label_pos": [
+          36.5,
+          8.6
+        ]
+      },
+      "trans_1": {
+        "start": "conn_2",
+        "end": "conn_3",
+        "vertices": [
+          [
+            41,
+            15
+          ],
+          [
+            41,
+            25
+          ],
+          [
+            41,
+            25
+          ],
+          [
+            41,
+            27
+          ]
+        ],
+        "label": "INIT",
+        "label_offset": [
+          0.5,
+          9.600000000000001
+        ],
+        "label_anchor": 0,
+        "label_pos": [
+          41.5,
+          24.6
+        ]
+      },
+      "trans_2": {
+        "start": "conn_4",
+        "end": "conn_5",
+        "vertices": [
+          [
+            35,
+            39
+          ],
+          [
+            35,
+            42
+          ],
+          [
+            35,
+            42
+          ],
+          [
+            35,
+            43
+          ]
+        ],
+        "label": "SPACE",
+        "label_offset": [
+          0.5,
+          2.6000000000000014
+        ],
+        "label_anchor": 0,
+        "label_pos": [
+          35.5,
+          41.6
+        ]
+      },
+      "trans_3": {
+        "start": "conn_6",
+        "end": "conn_7",
+        "vertices": [
+          [
+            54,
+            33
+          ],
+          [
+            60,
+            33
+          ],
+          [
+            60,
+            33
+          ],
+          [
+            66,
+            33
+          ]
+        ],
+        "label": "[after(self, 3)]",
+        "label_offset": [
+          2,
+          -0.3999999999999986
+        ],
+        "label_anchor": 0,
+        "label_pos": [
+          56,
+          32.6
+        ]
+      },
+      "trans_4": {
+        "start": "conn_8",
+        "end": "conn_9",
+        "vertices": [
+          [
+            34,
+            59
+          ],
+          [
+            34,
+            62
+          ],
+          [
+            34,
+            62
+          ],
+          [
+            34,
+            68
+          ]
+        ],
+        "label": "SPACE [double_space(self, 0.5)]",
+        "label_offset": [
+          0.5,
+          3.1999999999999886
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          34.5,
+          65.19999999999999
+        ]
+      },
+      "trans_5": {
+        "start": "conn_10",
+        "end": "conn_11",
+        "vertices": [
+          [
+            34,
+            81
+          ],
+          [
+            34,
+            85
+          ],
+          [
+            52,
+            85
+          ],
+          [
+            52,
+            33
+          ],
+          [
+            45,
+            33
+          ]
+        ],
+        "label": "SPACE",
+        "label_offset": [
+          0.5,
+          2.6999999999999886
+        ],
+        "label_anchor": 0,
+        "label_pos": [
+          34.5,
+          83.69999999999999
+        ]
+      },
+      "trans_6": {
+        "start": "conn_12",
+        "end": "conn_13",
+        "vertices": [
+          [
+            68,
+            39
+          ],
+          [
+            68,
+            44
+          ],
+          [
+            68,
+            44
+          ],
+          [
+            68,
+            49
+          ]
+        ],
+        "label": "ENTER/ {printf(\"Resume\\n\"); reset_counter(self);}",
+        "label_offset": [
+          0.5,
+          1.2000000000000028
+        ],
+        "label_anchor": 2,
+        "label_pos": [
+          68.5,
+          45.2
+        ]
+      }
+    },
+    "notes": {
+      "INIT": "",
+      "after": "",
+      "reset_counter()": "",
+      "SPACE": "",
+      "self": "",
+      "trans_4": "",
+      "trans_5": ""
+    },
+    "view": {
+      "translate": [
+        -5,
+        6
+      ],
+      "scale": 7.5
+    }
+  }
+}

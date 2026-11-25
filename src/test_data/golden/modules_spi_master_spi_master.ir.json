@@ -1,0 +1,178 @@
+{
+  "states": {
+    "__top__": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "spi_master_init",
+              ""
+            ],
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_spi_master_idle",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "",
+      "children": [
+        "state_0",
+        "istate_0"
+      ],
+      "title": "__top__",
+      "type": "top",
+      "initial": "state_0"
+    },
+    "state_1": {
+      "signals": {
+        "SIG_SPI_MASTER_TRANSACTION": {
+          "name": "SIG_SPI_MASTER_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "spi_master_start",
+                  ""
+                ]
+              ],
+              "target": "state_2",
+              "target_title": "s_spi_master_busy",
+              "lca": "state_0",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "chsm_recall",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {},
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_spi_master_idle",
+      "type": "normal",
+      "num": 1,
+      "parent_title": "__top__"
+    },
+    "state_2": {
+      "signals": {
+        "SIG_SPI_MASTER_TRANSACTION": {
+          "name": "SIG_SPI_MASTER_TRANSACTION",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "chsm_defer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_SPI_DRIVER_TRANSFER_SUCCESS": {
+          "name": "SIG_SPI_DRIVER_TRANSFER_SUCCESS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "spi_master_send_success",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_1",
+              "target_title": "s_spi_master_idle",
+              "lca": "state_0",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_SPI_DRIVER_TRANSFER_FAIL": {
+          "name": "SIG_SPI_DRIVER_TRANSFER_FAIL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "spi_master_send_fail",
+                  ""
+                ],
+                [
+                  "chsm_recall",
+                  ""
+                ]
+              ],
+              "target": "state_1",
+              "target_title": "s_spi_master_idle",
+              "lca": "state_0",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_spi_master_busy",
+      "type": "normal",
+      "num": 2,
+      "parent_title": "__top__"
+    }
+  },
+  "user_funcs": [
+    "chsm_defer",
+    "chsm_recall",
+    "spi_master_init",
+    "spi_master_send_fail",
+    "spi_master_send_success",
+    "spi_master_start"
+  ],
+  "user_guards": [],
+  "user_signals": [
+    "SIG_SPI_DRIVER_TRANSFER_FAIL",
+    "SIG_SPI_DRIVER_TRANSFER_SUCCESS",
+    "SIG_SPI_MASTER_TRANSACTION"
+  ],
+  "user_inc_funcs": [],
+  "user_inc_guards": [],
+  "notes": {},
+  "template_params": {}
+}

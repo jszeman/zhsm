@@ -1,0 +1,246 @@
+{
+  "states": {
+    "__top__": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "co_node_init",
+              ""
+            ],
+            [
+              "co_send_bootup",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "s_ng_inactive",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "",
+      "children": [
+        "state_0",
+        "istate_0"
+      ],
+      "title": "__top__",
+      "type": "top",
+      "initial": "state_0"
+    },
+    "state_1": {
+      "signals": {
+        "SIG_I_CANOPEN_NG": {
+          "name": "SIG_I_CANOPEN_NG",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "co_send_ng_active",
+                  ""
+                ],
+                [
+                  "co_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "state_2",
+              "target_title": "s_ng_active",
+              "lca": "state_0",
+              "target_type": "normal"
+            }
+          }
+        },
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "co_process_frame",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "co_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "s_ng_inactive",
+      "type": "normal",
+      "num": 1,
+      "parent_title": "__top__"
+    },
+    "state_2": {
+      "signals": {
+        "SIG_I_CANOPEN_NG": {
+          "name": "SIG_I_CANOPEN_NG",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "co_reset_timer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_CAN_FRAME": {
+          "name": "SIG_CAN_FRAME",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "co_process_frame",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "SIG_SYS_TICK_1ms": {
+          "name": "SIG_SYS_TICK_1ms",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "co_callback",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "co_send_ng_active",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [
+            [
+              "co_send_ng_inactive",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [
+            [
+              "co_reset_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {
+        "co_timeout(CO_LIFETIME)": {
+          "guard_func": "co_timeout",
+          "guard_param": "CO_LIFETIME",
+          "funcs": [
+            [
+              "co_send_ng_inactive",
+              ""
+            ]
+          ],
+          "target": "state_1",
+          "target_title": "s_ng_inactive",
+          "lca": "state_0",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "s_ng_active",
+      "type": "normal",
+      "num": 2,
+      "parent_title": "__top__"
+    }
+  },
+  "user_funcs": [
+    "co_callback",
+    "co_node_init",
+    "co_process_frame",
+    "co_reset_timer",
+    "co_send_bootup",
+    "co_send_ng_active",
+    "co_send_ng_inactive"
+  ],
+  "user_guards": [],
+  "user_signals": [
+    "SIG_CAN_FRAME",
+    "SIG_I_CANOPEN_NG",
+    "SIG_SYS_TICK_1ms"
+  ],
+  "user_inc_funcs": [],
+  "user_inc_guards": [
+    "co_timeout"
+  ],
+  "notes": {},
+  "template_params": {}
+}

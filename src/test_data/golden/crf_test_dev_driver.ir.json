@@ -1,0 +1,257 @@
+{
+  "states": {
+    "__top__": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [
+            [
+              "dev_drv_init",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "idle",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "",
+      "children": [
+        "state_0",
+        "state_1",
+        "istate_0"
+      ],
+      "title": "__top__",
+      "type": "top",
+      "initial": "state_0"
+    },
+    "state_0": {
+      "signals": {
+        "READ": {
+          "name": "READ",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_read_request",
+                  ""
+                ],
+                [
+                  "start_timer",
+                  ""
+                ]
+              ],
+              "target": "state_1",
+              "target_title": "wait_response",
+              "lca": "__top__",
+              "target_type": "normal"
+            }
+          }
+        },
+        "WRITE": {
+          "name": "WRITE",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_write_request",
+                  ""
+                ],
+                [
+                  "start_timer",
+                  ""
+                ]
+              ],
+              "target": "state_1",
+              "target_title": "wait_response",
+              "lca": "__top__",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [
+            [
+              "dev_drv_init",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "idle",
+      "type": "normal",
+      "num": 0,
+      "parent_title": "__top__"
+    },
+    "state_1": {
+      "signals": {
+        "RECEIVE": {
+          "name": "RECEIVE",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "insert_data",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "TICK_1MS": {
+          "name": "TICK_1MS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "inc_timer",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "CANCEL": {
+          "name": "CANCEL",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "cancel_request",
+                  ""
+                ],
+                [
+                  "dev_drv_init",
+                  ""
+                ]
+              ],
+              "target": "state_0",
+              "target_title": "idle",
+              "lca": "__top__",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "start_timer",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {}
+      },
+      "guards": {
+        "timeout()": {
+          "guard_func": "timeout",
+          "guard_param": "",
+          "funcs": [
+            [
+              "dev_drv_init",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "idle",
+          "lca": "__top__",
+          "target_type": "normal"
+        },
+        "response_complete()": {
+          "guard_func": "response_complete",
+          "guard_param": "",
+          "funcs": [
+            [
+              "dev_drv_init",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "idle",
+          "lca": "__top__",
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "wait_response",
+      "type": "normal",
+      "num": 1,
+      "parent_title": "__top__"
+    }
+  },
+  "user_funcs": [
+    "cancel_request",
+    "dev_drv_init",
+    "inc_timer",
+    "insert_data",
+    "send_read_request",
+    "send_write_request",
+    "start_timer"
+  ],
+  "user_guards": [
+    "response_complete",
+    "timeout"
+  ],
+  "user_signals": [
+    "CANCEL",
+    "READ",
+    "RECEIVE",
+    "TICK_1MS",
+    "WRITE"
+  ],
+  "user_inc_funcs": [],
+  "user_inc_guards": [],
+  "notes": {},
+  "template_params": {}
+}

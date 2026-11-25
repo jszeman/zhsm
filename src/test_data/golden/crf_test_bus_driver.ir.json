@@ -1,0 +1,158 @@
+{
+  "states": {
+    "__top__": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {},
+        "exit": {},
+        "init": {
+          "funcs": [],
+          "target": "state_0",
+          "target_title": "idle",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "",
+      "children": [
+        "state_0",
+        "state_1",
+        "istate_0"
+      ],
+      "title": "__top__",
+      "type": "top",
+      "initial": "state_0"
+    },
+    "state_0": {
+      "signals": {
+        "SEND_DATA": {
+          "name": "SEND_DATA",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "send_data",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "TICK_1MS": {
+          "name": "TICK_1MS",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [
+                [
+                  "emit_event",
+                  ""
+                ]
+              ],
+              "target": "",
+              "target_title": "",
+              "lca": ""
+            }
+          }
+        },
+        "START_WAIT": {
+          "name": "START_WAIT",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [],
+              "target": "state_1",
+              "target_title": "waiting",
+              "lca": "__top__",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "idle",
+      "type": "normal",
+      "num": 0,
+      "parent_title": "__top__"
+    },
+    "state_1": {
+      "signals": {
+        "STOP_WAIT": {
+          "name": "STOP_WAIT",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "funcs": [],
+              "target": "state_0",
+              "target_title": "idle",
+              "lca": "__top__",
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {}
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "waiting",
+      "type": "normal",
+      "num": 1,
+      "parent_title": "__top__"
+    }
+  },
+  "user_funcs": [
+    "emit_event",
+    "send_data"
+  ],
+  "user_guards": [],
+  "user_signals": [
+    "SEND_DATA",
+    "START_WAIT",
+    "STOP_WAIT",
+    "TICK_1MS"
+  ],
+  "user_inc_funcs": [],
+  "user_inc_guards": [],
+  "notes": {},
+  "template_params": {}
+}
