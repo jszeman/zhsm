@@ -1,0 +1,7 @@
+# Keep LF line endings in the repository and the working tree, regardless of
+# core.autocrlf. This silences the "LF will be replaced by CRLF" warnings and
+# keeps the golden test fixtures byte-for-byte stable.
+* text=auto eol=lf
+
+*.ico binary
+*.png binary

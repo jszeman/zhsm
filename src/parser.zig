@@ -30,8 +30,12 @@ fn add_func_to_guard(
     guard: *Value,
     func_name: Token,
     func_param: Token,
+    lists: *Value,
 ) !void {
     if (guard.* != .object) return error.NotAnObject;
+
+    const grp = if (func_param.slice.len > 0) "user_inc_funcs" else "user_funcs";
+    try add_string_to_group(lists, grp, func_name.slice);
 
     var func: Value = .{ .array = .init(gpa) };
     try func.array.append(.{ .string = func_name.slice });
@@ -42,11 +46,13 @@ fn add_func_to_guard(
     try funcs.*.array.append(func);
 }
 
-/// Add a guard to a signal. Return an error, if the guard already exists.
-/// Previously defining multiple instances of signals was allowed as a
-/// workaround of the parser limmitation that only alloved one function call
-/// per signal, but with the new parser grouping functions with {} in one
-/// signal is required.
+/// Add a guard to a signal and return it.
+///
+/// If the guard already exists, the existing one is returned so new function
+/// calls are appended to it. This is how a handler written in the state text
+/// ("SIG/ func()") and a transition arrow labeled with the same signal
+/// ("SIG") end up in one guard: the arrow only sets the target. Two
+/// different targets for the same guard are an error.
 fn add_guard_to_signal(
     gpa: Allocator,
     signal: *Value,
@@ -56,13 +62,32 @@ fn add_guard_to_signal(
     extend_super: bool,
     target: []const u8,
     target_title: []const u8,
+    lca: []const u8,
+    lists: *Value,
 ) !*Value {
     if (signal.* != .object) return error.NotAnObject;
 
     const guards = signal.*.object.getPtr("guards") orelse return error.MissingGuardsObj;
 
-    if (guards.*.object.get(guard_name.slice) != null) {
-        return error.AleadyExists;
+    const grp = if (guard_param.slice.len > 0) "user_inc_guards" else "user_guards";
+    try add_string_to_group(lists, grp, guard_name.slice);
+
+    const guard_key = if (guard_name.slice.len > 0)
+        try std.fmt.allocPrint(gpa, "{s}({s})", .{ guard_name.slice, guard_param.slice })
+    else
+        "";
+
+    if (guards.*.object.getPtr(guard_key)) |existing| {
+        if (target.len > 0) {
+            const old_target = existing.object.get("target").?.string;
+            if (old_target.len > 0 and !std.mem.eql(u8, old_target, target)) {
+                return error.GuardTargetConflict;
+            }
+            try existing.object.put(gpa, "target", .{ .string = target });
+            try existing.object.put(gpa, "target_title", .{ .string = target_title });
+            try existing.object.put(gpa, "lca", .{ .string = lca });
+        }
+        return existing;
     }
 
     var guard: Value = .{ .object = .{} };
@@ -73,20 +98,12 @@ fn add_guard_to_signal(
     try guard.object.put(gpa, "extend_super", .{ .bool = extend_super });
     try guard.object.put(gpa, "target", .{ .string = target });
     try guard.object.put(gpa, "target_title", .{ .string = target_title });
-    try guard.object.put(gpa, "lca", .{ .string = "" });
+    try guard.object.put(gpa, "lca", .{ .string = lca });
     try guard.object.put(gpa, "funcs", .{ .array = .init(gpa) });
 
-    var guard_key_str: []const u8 = "";
+    try guards.*.object.put(gpa, guard_key, guard);
 
-    if (guard_name.slice.len > 0) {
-        var guard_key_lst = try std.ArrayList(u8).initCapacity(gpa, guard_name.slice.len + guard_param.slice.len + 2);
-        try guard_key_lst.print(gpa, "{s}({s})", .{ guard_name.slice, guard_param.slice });
-        guard_key_str = try guard_key_lst.toOwnedSlice(gpa);
-    }
-
-    try guards.*.object.put(gpa, guard_key_str, guard);
-
-    return guards.*.object.getPtr(guard_key_str).?;
+    return guards.*.object.getPtr(guard_key).?;
 }
 
 /// Return a signal from a state. If it doesn't exist add a new one.
@@ -185,13 +202,15 @@ pub fn parse(
     object: *Value,
     target: []const u8,
     target_title: []const u8,
-    target_type: []const u8,
+    lca: []const u8,
     lists: *Value,
 ) !void {
     var tokens = try lexer.lexer(gpa, txt, error_str);
     defer tokens.deinit(gpa);
 
-    _ = target_type;
+    // Whether the text contained any handler at all. An empty transition
+    // label still describes an (unconditional) transition.
+    var produced = false;
 
     var state: States = .start;
 
@@ -206,19 +225,29 @@ pub fn parse(
 
     for (tokens.items) |token| {
         //std.debug.print("{s}\n", .{token.slice});
-        switch (state) {
+        sw: switch (state) {
             .start => switch (token.format) {
                 .COMMENT => continue,
                 .ID => {
                     signal = try add_signal_to_state(gpa, object, token, lists);
+                    produced = true;
                     state = .signal;
                 },
                 .LSQUARE => {
                     signal = try add_signal_to_state(gpa, object, .{ .format = .ID, .slice = "" }, lists);
+                    produced = true;
                     state = .guard;
+                },
+                .SLASH, .SLASH_PLUS => {
+                    // "/ func()": no signal and no guard.
+                    signal = try add_signal_to_state(gpa, object, .{ .format = .ID, .slice = "" }, lists);
+                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, token.format == .SLASH_PLUS, target, target_title, lca, lists);
+                    produced = true;
+                    state = .handler;
                 },
                 .ENTRY, .EXIT, .INIT => {
                     signal = try add_signal_to_state(gpa, object, token, lists);
+                    produced = true;
                     state = .sys_signal;
                 },
                 .VOID => {},
@@ -237,18 +266,19 @@ pub fn parse(
                     state = .guard;
                 },
                 .SLASH => {
-                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, false, target, target_title);
+                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, false, target, target_title, lca, lists);
                     guard_neg = false;
                     state = .handler;
                 },
                 .SLASH_PLUS => {
-                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, true, target, target_title);
+                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, true, target, target_title, lca, lists);
                     guard_neg = false;
                     state = .handler;
                 },
-                .VOID => {
-                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, false, target, target_title);
+                .EOL, .VOID => {
+                    guard = try add_guard_to_signal(gpa, signal, empty, empty, false, false, target, target_title, lca, lists);
                     guard_neg = false;
+                    state = .start;
                 },
                 else => {
                     if (error_str != null) {
@@ -267,11 +297,9 @@ pub fn parse(
                     func_name = token;
                     state = .func;
                 },
-                .VOID => {
-                    if (error_str != null) {
-                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function call or group", token.row, token.col);
-                    }
-                    return error.UnexpectedEndOfInput;
+                .EOL, .VOID => {
+                    // Empty handler: the signal is consumed without calling anything.
+                    state = .start;
                 },
                 else => {
                     if (error_str != null) {
@@ -281,24 +309,16 @@ pub fn parse(
                 },
             },
             .func => switch (token.format) {
-                .COMMENT => continue,
-
                 .PARAM => {
                     func_param = token;
-                    try add_func_to_guard(gpa, guard, func_name, func_param);
+                    try add_func_to_guard(gpa, guard, func_name, func_param, lists);
                     state = .start;
                 },
-                .VOID => {
-                    if (error_str != null) {
-                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function arguments", token.row, token.col);
-                    }
-                    return error.UnexpectedEndOfInput;
-                },
                 else => {
-                    if (error_str != null) {
-                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
-                    }
-                    return error.UnexpectedToken;
+                    // Function without parentheses, e.g. "K/ chsm_defer".
+                    try add_func_to_guard(gpa, guard, func_name, empty, lists);
+                    state = .start;
+                    continue :sw .start;
                 },
             },
             .guard => switch (token.format) {
@@ -377,19 +397,19 @@ pub fn parse(
                 .COMMENT => continue,
 
                 .EOL, .VOID => {
-                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, false, target, target_title);
+                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, false, target, target_title, lca, lists);
                     guard_neg = false;
                     state = .start;
                 },
 
                 .SLASH => {
-                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, false, target, target_title);
+                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, false, target, target_title, lca, lists);
                     guard_neg = false;
                     state = .handler;
                 },
 
                 .SLASH_PLUS => {
-                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, true, target, target_title);
+                    guard = try add_guard_to_signal(gpa, signal, guard_name, guard_param, guard_neg, true, target, target_title, lca, lists);
                     guard_neg = false;
                     state = .handler;
                 },
@@ -403,6 +423,7 @@ pub fn parse(
             .func_group => switch (token.format) {
                 .COMMENT => continue,
 
+                .EOL => continue,
                 .RCURLY => {
                     state = .start;
                 },
@@ -424,24 +445,16 @@ pub fn parse(
                 },
             },
             .func_group_param => switch (token.format) {
-                .COMMENT => continue,
-
                 .PARAM => {
                     func_param = token;
-                    try add_func_to_guard(gpa, guard, func_name, func_param);
+                    try add_func_to_guard(gpa, guard, func_name, func_param, lists);
                     state = .func_group;
                 },
-                .VOID => {
-                    if (error_str != null) {
-                        error_str.?.* = try lexer.error_desc(gpa, txt, "Expected function arguments", token.row, token.col);
-                    }
-                    return error.UnexpectedEndOfInput;
-                },
                 else => {
-                    if (error_str != null) {
-                        error_str.?.* = try lexer.error_desc(gpa, txt, "Unexpected token", token.row, token.col);
-                    }
-                    return error.UnexpectedToken;
+                    // Function without parentheses inside a group.
+                    try add_func_to_guard(gpa, guard, func_name, empty, lists);
+                    state = .func_group;
+                    continue :sw .func_group;
                 },
             },
             // else => {
@@ -451,6 +464,11 @@ pub fn parse(
             //     return error.NotImplemented;
             // },
         }
+    }
+
+    if (!produced and target.len > 0) {
+        // Unlabeled transition: an unconditional completion transition.
+        _ = try add_guard_to_signal(gpa, object, empty, empty, false, false, target, target_title, lca, lists);
     }
 }
 
@@ -590,7 +608,7 @@ test "parser: 1" {
 
     var error_str: []const u8 = "";
 
-    parse(gpa, TEST_TXT1, &error_str, &state, "state_0", "C", "normal", &lists) catch |err| {
+    parse(gpa, TEST_TXT1, &error_str, &state, "state_0", "C", "", &lists) catch |err| {
         std.debug.print("{s}\n", .{error_str});
         return err;
     };
@@ -603,6 +621,55 @@ test "parser: 1" {
     try std.testing.expectEqual(4, user_signals.len);
     for ([_][]const u8{ "SIG1", "SIG3", "SIG4", "SIG2" }, user_signals) |e, a| {
         try std.testing.expectEqualStrings(e, a.string);
+    }
+}
+
+fn expectFuncs(expected: []const [2][]const u8, funcs: Value) !void {
+    try std.testing.expectEqual(expected.len, funcs.array.items.len);
+    for (expected, funcs.array.items) |e, f| {
+        try std.testing.expectEqualStrings(e[0], f.array.items[0].string);
+        try std.testing.expectEqualStrings(e[1], f.array.items[1].string);
+    }
+}
+
+test "parser: legacy syntax" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+
+    var state = (try std.json.parseFromSlice(Value, gpa, EMPTY_STATE, .{})).value;
+    var lists = (try std.json.parseFromSlice(Value, gpa, EMPTY_LISTS, .{})).value;
+    var error_str: []const u8 = "";
+
+    const txt =
+        \\entry/
+        \\exit/ {
+        \\    f1(a);
+        \\    f2
+        \\}
+        \\K/ chsm_defer
+        \\L/ chsm_defer // comment
+        \\M/
+        \\N
+    ;
+
+    parse(gpa, txt, &error_str, &state, "", "", "", &lists) catch |err| {
+        std.debug.print("{s}\n", .{error_str});
+        return err;
+    };
+
+    const sys = state.object.get("sys_signals").?;
+    try expectFuncs(&.{}, sys.object.get("entry").?.object.get("funcs").?);
+    try expectFuncs(&.{ .{ "f1", "a" }, .{ "f2", "" } }, sys.object.get("exit").?.object.get("funcs").?);
+
+    const signals = state.object.get("signals").?;
+    for ([_][]const u8{ "K", "L" }) |sig| {
+        const g = signals.object.get(sig).?.object.get("guards").?.object.get("").?;
+        try expectFuncs(&.{.{ "chsm_defer", "" }}, g.object.get("funcs").?);
+    }
+    for ([_][]const u8{ "M", "N" }) |sig| {
+        const g = signals.object.get(sig).?.object.get("guards").?.object.get("").?;
+        try expectFuncs(&.{}, g.object.get("funcs").?);
     }
 }
 

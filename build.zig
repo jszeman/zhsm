@@ -194,8 +194,7 @@ pub fn build(b: *std.Build) void {
 
     // Golden IR tests: compare the Zig IR with the IR produced by the old
     // Python code generator (fixtures from tools/gen_golden.py). Each case
-    // runs in its own process so a panic only fails that case. Not part of
-    // `test` until the IR reaches parity.
+    // runs in its own process so a panic only fails that case.
     const golden_exe = b.addExecutable(.{
         .name = "golden",
         .root_module = b.createModule(.{
@@ -211,6 +210,7 @@ pub fn build(b: *std.Build) void {
     addGoldenCases(b, golden_exe, test_golden_step) catch |err| {
         std.debug.panic("failed to list golden test cases: {t}", .{err});
     };
+    test_step.dependOn(test_golden_step);
 
     exe.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
     mod_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
