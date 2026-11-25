@@ -522,7 +522,9 @@ class App {
           return;
         }
         if (!res.ok) {
-          console.log(`Error: ${res.status} ${res.statusText}`);
+          const msg = await res.text();
+          console.log(`Error: ${res.status} ${res.statusText}: ${msg}`);
+          alert(`Cannot open the file: ${msg || res.statusText}`);
           return;
         }
 
@@ -541,22 +543,30 @@ class App {
 
 	async backend_genereate_code()
 	{
+		// Send the drawing itself (the model's data), not the Model object.
 		const o = {
-			data: this.model,
+			data: this.model.data,
 			path: this.filepath
 		};
 
-		const res = await fetch('/api/codegen', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(o),
-		});
+		try {
+			const res = await fetch('/api/codegen', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(o),
+			});
 
-		if (!res.ok) {
-			const msg = await res.text();
-			throw new Error(`codegen failed: ${res.status} ${msg}`);
+			// One line per job: "OK ..." or "FAILED ...".
+			const report = await res.text();
+			console.log(`Code generation (${res.status}):\n${report}`);
+			if (!res.ok) {
+				alert(`Code generation failed:\n${report}`);
+			}
+			return report;
+		} catch (err) {
+			console.log(`Code generation request failed: ${err}`);
+			alert(`Code generation request failed: ${err}`);
 		}
-		return await res.text(); // the generated source
 	}
 
 	

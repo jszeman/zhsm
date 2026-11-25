@@ -297,7 +297,18 @@ fn handlePickFile(io: Io, gpa: std.mem.Allocator, req: *std.http.Server.Request)
         return;
     };
 
-    const contents = try project.read_drawing(io, gpa, path);
+    var msg: []const u8 = "";
+    const contents = project.openDrawing(io, arena, path, &msg) catch |err| switch (err) {
+        error.ProjectError => {
+            log.err("cannot open {s}: {s}", .{ path, msg });
+            try req.respond(msg, .{
+                .status = .unprocessable_entity,
+                .extra_headers = &.{.{ .name = "content-type", .value = "text/plain; charset=utf-8" }},
+            });
+            return;
+        },
+        else => return err,
+    };
 
     const basename = std.fs.path.basename(path);
     const encoded_name = try percentEncode(arena, basename);
@@ -305,7 +316,7 @@ fn handlePickFile(io: Io, gpa: std.mem.Allocator, req: *std.http.Server.Request)
     try req.respond(contents, .{
         .status = .ok,
         .extra_headers = &.{
-            .{ .name = "content-type", .value = contentTypeFor(path) },
+            .{ .name = "content-type", .value = "application/json; charset=utf-8" },
             // Browsers/headers must be ASCII, so the filename travels
             // percent-encoded; decode it on the JS side.
             .{ .name = "x-file-name", .value = encoded_name },

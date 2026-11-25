@@ -137,8 +137,11 @@ pub const Project = struct {
         try input.object.put(gpa, "data", drawing);
 
         var ir = try codegen.IR.init(gpa);
-        ir.process(gpa, input) catch |err|
-            return fail(gpa, msg, "cannot process the drawing {s}: {t}", .{ self.drawing_path, err });
+        ir.process(gpa, input) catch |err| switch (err) {
+            error.MissingField => return fail(gpa, msg, "cannot process the drawing {s}: missing field \"{s}\"", .{ self.drawing_path, codegen.error_field }),
+            error.ExpectedObject => return fail(gpa, msg, "cannot process the drawing {s}: \"{s}\" is looked up in something that is not an object", .{ self.drawing_path, codegen.error_field }),
+            else => return fail(gpa, msg, "cannot process the drawing {s}: {t}", .{ self.drawing_path, err }),
+        };
 
         const results = try gpa.alloc(JobResult, self.jobs.len);
         for (self.jobs, results) |job, *result| {
@@ -372,25 +375,47 @@ pub fn readDrawing(io: Io, gpa: Allocator, path: []const u8, msg: *[]const u8) !
         fail(gpa, msg, "invalid drawing JSON in {s}: {t}", .{ path, err });
 }
 
-/// Read a drawing for the GUI: {"path": ..., "fname": ..., "drawing": {...}}.
-pub fn read_drawing(io: Io, gpa: Allocator, path: []const u8) ![]const u8 {
-    const html = try Io.Dir.cwd().readFileAlloc(io, path, gpa, .unlimited);
-    defer gpa.free(html);
+/// Open a file in the GUI, like the old generator did: the drawing is the
+/// one the project settings name for the file (e.g. main.c ->
+/// doc/main.html), or the file itself if it is the drawing. Returns
+///
+///     {"path": <opened file>, "fname": <its name>,
+///      "drawing_path": <the .html>, "drawing": {...}}
+///
+/// `path` stays the opened file, because code generation looks up the
+/// project by it. Allocations go to `gpa`, use an arena. On
+/// error.ProjectError `msg` describes the problem.
+pub fn openDrawing(io: Io, gpa: Allocator, path: []const u8, msg: *[]const u8) ![]const u8 {
+    const prj = try Project.load(io, gpa, path, msg);
+    const name = std.fs.path.basename(prj.entry_path);
 
-    const drawing = extractDrawingJson(html) orelse return error.DataNotFound;
+    const drawing = readDrawing(io, gpa, prj.drawing_path, msg) catch |err| switch (err) {
+        error.ProjectError => {
+            // The opened file is not a drawing and the settings name none.
+            if (std.mem.eql(u8, prj.drawing_path, prj.entry_path)) {
+                if (prj.config_path) |config| {
+                    return fail(gpa, msg, "{s} is not a drawing, and {s} has no \"drawing\" for it", .{ name, config });
+                }
+                return fail(gpa, msg, "{s} is not a drawing, and no .chsm/{s}.json or .chsm/settings.json was found for it", .{ name, std.fs.path.stem(name) });
+            }
+            return err;
+        },
+        else => return err,
+    };
 
     var out: std.Io.Writer.Allocating = .init(gpa);
-    errdefer out.deinit();
-
-    try out.writer.writeAll("{\"path\":");
-    try std.json.Stringify.value(path, .{}, &out.writer);
-    try out.writer.writeAll(",\"fname\":");
-    try std.json.Stringify.value(std.fs.path.basename(path), .{}, &out.writer);
-    try out.writer.writeAll(",\"drawing\":");
-    try out.writer.writeAll(drawing);
-    try out.writer.writeByte('}');
-
-    return out.toOwnedSlice();
+    var s: std.json.Stringify = .{ .writer = &out.writer };
+    try s.beginObject();
+    try s.objectField("path");
+    try s.write(prj.entry_path);
+    try s.objectField("fname");
+    try s.write(name);
+    try s.objectField("drawing_path");
+    try s.write(prj.drawing_path);
+    try s.objectField("drawing");
+    try s.write(drawing);
+    try s.endObject();
+    return out.written();
 }
 
 // -------------------------------------------------------------------------
@@ -544,6 +569,57 @@ test "Project: invalid job" {
     var msg: []const u8 = "";
     try testing.expectError(error.ProjectError, Project.load(testing.io, gpa, try t.path("x.h"), &msg));
     try testing.expect(std.mem.indexOf(u8, msg, "job 1 of x.h: missing \"output\"") != null);
+}
+
+test "openDrawing: source file, drawing itself, and neither" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+
+    try t.write("doc/sm.html", "<html><pre id='chsm-json-data'>\r\n{\"states\": {}}\r\n</pre></html>");
+    try t.write("main.c", "int main(void) {}\n");
+    try t.write("other.c", "");
+    try t.write(".chsm/settings.json",
+        \\{"main.c": {"drawing": "doc/sm.html", "jobs": []}}
+    );
+    var msg: []const u8 = "";
+
+    // A source file: the drawing named in the settings, the path stays.
+    const from_source = try std.json.parseFromSliceLeaky(Value, gpa, try openDrawing(testing.io, gpa, try t.path("main.c"), &msg), .{});
+    try testing.expectEqualStrings(try t.path("main.c"), from_source.object.get("path").?.string);
+    try testing.expectEqualStrings("main.c", from_source.object.get("fname").?.string);
+    try testing.expectEqualStrings(try t.path("doc/sm.html"), from_source.object.get("drawing_path").?.string);
+    try testing.expect(from_source.object.get("drawing").?.object.contains("states"));
+
+    // The drawing itself.
+    const direct = try std.json.parseFromSliceLeaky(Value, gpa, try openDrawing(testing.io, gpa, try t.path("doc/sm.html"), &msg), .{});
+    try testing.expectEqualStrings(try t.path("doc/sm.html"), direct.object.get("drawing_path").?.string);
+
+    // A file the settings don't mention.
+    try testing.expectError(error.ProjectError, openDrawing(testing.io, gpa, try t.path("other.c"), &msg));
+    try testing.expectStringStartsWith(msg, "other.c is not a drawing, and ");
+    try testing.expect(std.mem.indexOf(u8, msg, "has no \"drawing\" for it") != null);
+}
+
+test "Project: invalid drawing names the missing field" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+
+    try t.write("x.h", "");
+    try t.write(".chsm/settings.json",
+        \\{"x.h": {"drawing": "x.html", "jobs": [{"output": "out.c", "template": "chsm_c_template.jinja"}]}}
+    );
+    var msg: []const u8 = "";
+    const prj = try Project.load(testing.io, gpa, try t.path("x.h"), &msg);
+
+    // What the GUI sent by mistake: the Model object, with the drawing
+    // one level down in "data".
+    const model = try std.json.parseFromSliceLeaky(Value, gpa,
+        \\{"data": {"states": {}}, "changes": {}, "options": {}}
+    , .{});
+    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, model, &msg));
+    try testing.expect(std.mem.endsWith(u8, msg, "missing field \"states\""));
 }
 
 test "Project: no configuration" {

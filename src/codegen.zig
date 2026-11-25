@@ -37,12 +37,18 @@ const EMPTY_STATE =
 
 const TOP = "__top__";
 
+/// The field that caused the last error.MissingField or error.ExpectedObject
+/// in this thread, for error messages.
+pub threadlocal var error_field: []const u8 = "";
+
 fn field(v: Value, key: []const u8) !Value {
+    error_field = key;
     if (v != .object) return error.ExpectedObject;
     return v.object.get(key) orelse error.MissingField;
 }
 
 fn fieldPtr(v: *Value, key: []const u8) !*Value {
+    error_field = key;
     if (v.* != .object) return error.ExpectedObject;
     return v.object.getPtr(key) orelse error.MissingField;
 }
