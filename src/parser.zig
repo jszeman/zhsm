@@ -78,6 +78,9 @@ fn add_guard_to_signal(
         "";
 
     if (guards.*.object.getPtr(guard_key)) |existing| {
+        // "SIG /+ f()" in the state text and an arrow labeled "SIG" share
+        // the guard; whichever is parsed first must not drop the "/+".
+        if (extend_super) try existing.object.put(gpa, "extend_super", .{ .bool = true });
         if (target.len > 0) {
             const old_target = existing.object.get("target").?.string;
             if (old_target.len > 0 and !std.mem.eql(u8, old_target, target)) {

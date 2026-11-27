@@ -381,6 +381,12 @@ pub const IR = struct {
 
     /// Copy the handlers of all ancestors into each normal leaf state. The
     /// state's own handlers (signal + guard) take precedence.
+    ///
+    /// A handler written with "/+" (extend_super) does not hide the
+    /// ancestors' handler for the same signal and guard: their functions run
+    /// first, outermost ancestor first, then the state's own functions. The
+    /// chain continues upwards as long as the ancestor's handler uses "/+"
+    /// too; an ancestor without the handler is skipped.
     fn add_parent_signals(self: *IR, gpa: Allocator) !void {
         var it = self.states().iterator();
         while (it.next()) |entry| {
@@ -388,35 +394,76 @@ pub const IR = struct {
             if (try hasChildren(state.*)) continue;
             if (!std.mem.eql(u8, try str(state.*, "type"), "normal")) continue;
 
+            // "<signal>\n<guard>" -> still extending ancestors' functions.
+            var extending: std.StringHashMapUnmanaged(bool) = .empty;
+            defer extending.deinit(gpa);
+
             var parent_id = try str(state.*, "parent");
             while (parent_id.len > 0) {
                 const p = try self.getState(parent_id);
-                try merge_handlers(gpa, p, state);
+                try merge_handlers(gpa, p, state, &extending);
                 parent_id = try str(p, "parent");
             }
         }
     }
 
-    fn merge_guards(gpa: Allocator, src: Value, dst: *Value) !void {
+    fn merge_guards(
+        gpa: Allocator,
+        signal: []const u8,
+        src: Value,
+        dst: *Value,
+        extending: *std.StringHashMapUnmanaged(bool),
+    ) !void {
         var it = src.object.iterator();
         while (it.next()) |entry| {
-            if (dst.object.contains(entry.key_ptr.*)) continue;
-            try dst.object.put(gpa, entry.key_ptr.*, try deepCopy(gpa, entry.value_ptr.*));
+            const parent_guard = entry.value_ptr.*;
+            const child_guard = dst.object.getPtr(entry.key_ptr.*) orelse {
+                try dst.object.put(gpa, entry.key_ptr.*, try deepCopy(gpa, parent_guard));
+                continue;
+            };
+
+            const key = try std.fmt.allocPrint(gpa, "{s}\n{s}", .{ signal, entry.key_ptr.* });
+            const gop = try extending.getOrPut(gpa, key);
+            if (!gop.found_existing) gop.value_ptr.* = boolField(child_guard.*, "extend_super");
+            if (!gop.value_ptr.*) continue;
+
+            // Prepend the ancestor's functions to the ones collected so far.
+            const funcs = try fieldPtr(child_guard, "funcs");
+            const parent_funcs = (try field(parent_guard, "funcs")).array.items;
+            var merged = std.json.Array.init(gpa);
+            try merged.ensureTotalCapacity(parent_funcs.len + funcs.array.items.len);
+            for (parent_funcs) |f| merged.appendAssumeCapacity(try deepCopy(gpa, f));
+            merged.appendSliceAssumeCapacity(funcs.array.items);
+            funcs.* = .{ .array = merged };
+
+            gop.value_ptr.* = boolField(parent_guard, "extend_super");
         }
     }
 
-    fn merge_handlers(gpa: Allocator, parent_state: Value, child: *Value) !void {
+    fn boolField(v: Value, name: []const u8) bool {
+        const f = v.object.get(name) orelse return false;
+        return f == .bool and f.bool;
+    }
+
+    fn merge_handlers(
+        gpa: Allocator,
+        parent_state: Value,
+        child: *Value,
+        extending: *std.StringHashMapUnmanaged(bool),
+    ) !void {
         const child_signals = try fieldPtr(child, "signals");
         var sig_it = (try field(parent_state, "signals")).object.iterator();
         while (sig_it.next()) |entry| {
             if (child_signals.object.getPtr(entry.key_ptr.*)) |child_sig| {
-                try merge_guards(gpa, try field(entry.value_ptr.*, "guards"), try fieldPtr(child_sig, "guards"));
+                try merge_guards(gpa, entry.key_ptr.*, try field(entry.value_ptr.*, "guards"), try fieldPtr(child_sig, "guards"), extending);
             } else {
                 try child_signals.object.put(gpa, entry.key_ptr.*, try deepCopy(gpa, entry.value_ptr.*));
             }
         }
 
-        try merge_guards(gpa, try field(parent_state, "guards"), try fieldPtr(child, "guards"));
+        // Completion handlers live directly on the state; "\x00" can't be a
+        // signal name.
+        try merge_guards(gpa, "\x00", try field(parent_state, "guards"), try fieldPtr(child, "guards"), extending);
     }
 
     // ---------------------------------------------------------------------
@@ -687,4 +734,57 @@ test "codegen: 1" {
     defer gpa.free(output);
 
     try std.testing.expect(std.mem.startsWith(u8, output, "# Generated code"));
+}
+
+fn expectFuncs(expected: []const []const u8, guard: Value) !void {
+    const funcs = (try field(guard, "funcs")).array.items;
+    var names: std.ArrayList([]const u8) = .empty;
+    defer names.deinit(std.testing.allocator);
+    for (funcs) |f| try names.append(std.testing.allocator, f.array.items[0].string);
+    try std.testing.expectEqualDeep(expected, names.items);
+}
+
+test "codegen: /+ extends the ancestors' handlers" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+
+    // top > A > B > C, and top > A > D
+    const drawing =
+        \\{"data": {"states": {
+        \\  "__top__": {"title": "__top__", "text": [], "connectors": [], "parent": null,
+        \\              "children": ["i", "a"], "type": "top"},
+        \\  "i": {"title": "i", "text": [], "connectors": ["ci"], "parent": "__top__", "children": [],
+        \\        "type": "initial"},
+        \\  "a": {"title": "A", "connectors": ["ca"], "parent": "__top__", "children": ["b", "d"], "type": "normal",
+        \\        "text": ["SIG/ a()", "OTHER/ ao()", "[g()]/ ga()"]},
+        \\  "b": {"title": "B", "connectors": [], "parent": "a", "children": ["c"], "type": "normal",
+        \\        "text": ["SIG/+ b()", "OTHER/ bo()"]},
+        \\  "c": {"title": "C", "connectors": [], "parent": "b", "children": [], "type": "normal",
+        \\        "text": ["SIG/+ c()", "OTHER/+ co()", "[g()]/+ gc()"]},
+        \\  "d": {"title": "D", "connectors": [], "parent": "a", "children": [], "type": "normal",
+        \\        "text": ["SIG/ d()"]}
+        \\}, "connectors": {
+        \\  "ci": {"parent": "i", "dir": "out", "transition": "t"},
+        \\  "ca": {"parent": "a", "dir": "in", "transition": "t"}
+        \\}, "transitions": {"t": {"start": "ci", "end": "ca", "label": ""}}, "notes": {}}}
+    ;
+    const json = try std.json.parseFromSlice(Value, gpa, drawing, .{});
+
+    var ir: IR = try IR.init(gpa);
+    try ir.process(gpa, json.value);
+
+    const c = try ir.getState("c");
+    const c_sigs = try field(c, "signals");
+    // A's and B's functions first, outermost first.
+    try expectFuncs(&.{ "a", "b", "c" }, try field(try field(c_sigs.object.get("SIG").?, "guards"), ""));
+    // B's OTHER has no "/+", so A's is hidden.
+    try expectFuncs(&.{ "bo", "co" }, try field(try field(c_sigs.object.get("OTHER").?, "guards"), ""));
+    // Completion handler: B has none and is skipped.
+    try expectFuncs(&.{ "ga", "gc" }, try field(try field(c, "guards"), "g()"));
+
+    // Without "/+" the state's own handler replaces the parent's.
+    const d = try ir.getState("d");
+    try expectFuncs(&.{"d"}, try field(try field(try field(try field(d, "signals"), "SIG"), "guards"), ""));
+    try expectFuncs(&.{"ao"}, try field(try field(try field(try field(d, "signals"), "OTHER"), "guards"), ""));
 }
