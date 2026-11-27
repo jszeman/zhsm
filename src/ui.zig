@@ -16,6 +16,7 @@ const win = struct {
     const OFN_PATHMUSTEXIST: windows.DWORD = 0x00000800;
     const OFN_HIDEREADONLY: windows.DWORD = 0x00000004;
     const OFN_NOCHANGEDIR: windows.DWORD = 0x00000008;
+    const OFN_OVERWRITEPROMPT: windows.DWORD = 0x00000002;
 
     const OPENFILENAMEW = extern struct {
         lStructSize: windows.DWORD = @sizeOf(OPENFILENAMEW),
@@ -44,6 +45,7 @@ const win = struct {
     };
 
     extern "comdlg32" fn GetOpenFileNameW(ofn: *OPENFILENAMEW) callconv(.winapi) windows.BOOL;
+    extern "comdlg32" fn GetSaveFileNameW(ofn: *OPENFILENAMEW) callconv(.winapi) windows.BOOL;
     extern "comdlg32" fn CommDlgExtendedError() callconv(.winapi) windows.DWORD;
 
     extern "user32" fn CreateWindowExW(
@@ -70,10 +72,12 @@ const win = struct {
     }
 };
 
-/// Opens the classic Win32 "Open" file dialog and returns the chosen
-/// absolute path, or null if the user canceled. Runs in-process (no
+const Dialog = enum { open, save_drawing };
+
+/// Opens the classic Win32 "Open" or "Save As" file dialog and returns the
+/// chosen absolute path, or null if the user canceled. Runs in-process (no
 /// subprocess), so it doesn't have PowerShell's foreground/focus issues.
-fn pickFileWindows(arena: std.mem.Allocator) !?[]const u8 {
+fn pickFileWindows(arena: std.mem.Allocator, dialog: Dialog) !?[]const u8 {
     const module = win.GetModuleHandleW(null);
 
     // Give the dialog a real, TopMost owner window so Windows reliably
@@ -100,19 +104,36 @@ fn pickFileWindows(arena: std.mem.Allocator) !?[]const u8 {
 
     var file_buf: [32768:0]u16 = [_:0]u16{0} ** 32768;
 
-    var ofn: win.OPENFILENAMEW = .{
-        .hwndOwner = owner,
-        .hInstance = module,
-        .lpstrFile = &file_buf,
-        .nMaxFile = file_buf.len,
-        .lpstrTitle = win.w("Select a file"),
-        .Flags = win.OFN_FILEMUSTEXIST | win.OFN_PATHMUSTEXIST | win.OFN_NOCHANGEDIR | win.OFN_HIDEREADONLY,
+    var ofn: win.OPENFILENAMEW = switch (dialog) {
+        .open => .{
+            .hwndOwner = owner,
+            .hInstance = module,
+            .lpstrFile = &file_buf,
+            .nMaxFile = file_buf.len,
+            .lpstrTitle = win.w("Select a file"),
+            .Flags = win.OFN_FILEMUSTEXIST | win.OFN_PATHMUSTEXIST | win.OFN_NOCHANGEDIR | win.OFN_HIDEREADONLY,
+        },
+        .save_drawing => .{
+            .hwndOwner = owner,
+            .hInstance = module,
+            .lpstrFilter = win.w("State chart (*.html)\x00*.html\x00All files\x00*.*\x00"),
+            .nFilterIndex = 1,
+            .lpstrFile = &file_buf,
+            .nMaxFile = file_buf.len,
+            .lpstrTitle = win.w("Save state machine drawing"),
+            .lpstrDefExt = win.w("html"),
+            .Flags = win.OFN_OVERWRITEPROMPT | win.OFN_PATHMUSTEXIST | win.OFN_NOCHANGEDIR | win.OFN_HIDEREADONLY,
+        },
     };
 
-    if (win.GetOpenFileNameW(&ofn) == std.os.windows.BOOL.FALSE) {
+    const ok = switch (dialog) {
+        .open => win.GetOpenFileNameW(&ofn),
+        .save_drawing => win.GetSaveFileNameW(&ofn),
+    };
+    if (ok == std.os.windows.BOOL.FALSE) {
         const err_code = win.CommDlgExtendedError();
         if (err_code != 0) {
-            log.warn("GetOpenFileNameW failed, CommDlgExtendedError = {d}", .{err_code});
+            log.warn("file dialog failed, CommDlgExtendedError = {d}", .{err_code});
         }
         return null; // user canceled, or a real failure - either way, nothing picked
     }
@@ -125,15 +146,35 @@ fn pickFileWindows(arena: std.mem.Allocator) !?[]const u8 {
 /// absolute path, or null if the user canceled. Blocks the calling task
 /// until the dialog is closed, which is fine for a local, single-user tool.
 pub fn pickFileNative(io: Io, arena: std.mem.Allocator) !?[]const u8 {
-    if (builtin.os.tag == .windows) return pickFileWindows(arena);
+    return runDialog(io, arena, .open);
+}
+
+/// Like pickFileNative, but a "Save As" dialog for a drawing .html file.
+/// Asks before overwriting an existing file.
+pub fn saveFileNative(io: Io, arena: std.mem.Allocator) !?[]const u8 {
+    return runDialog(io, arena, .save_drawing);
+}
+
+fn runDialog(io: Io, arena: std.mem.Allocator, dialog: Dialog) !?[]const u8 {
+    if (builtin.os.tag == .windows) return pickFileWindows(arena, dialog);
 
     const argv: []const []const u8 = switch (builtin.os.tag) {
-        .macos => &.{
-            "osascript",
-            "-e",
-            "try\n  POSIX path of (choose file)\non error\n  \"\"\nend try",
+        .macos => switch (dialog) {
+            .open => &.{
+                "osascript",
+                "-e",
+                "try\n  POSIX path of (choose file)\non error\n  \"\"\nend try",
+            },
+            .save_drawing => &.{
+                "osascript",
+                "-e",
+                "try\n  POSIX path of (choose file name with prompt \"Save state machine drawing\" default name \"drawing.html\")\non error\n  \"\"\nend try",
+            },
         },
-        .linux => &.{ "zenity", "--file-selection", "--title=Select a file" },
+        .linux => switch (dialog) {
+            .open => &.{ "zenity", "--file-selection", "--title=Select a file" },
+            .save_drawing => &.{ "zenity", "--file-selection", "--save", "--confirm-overwrite", "--title=Save state machine drawing", "--file-filter=*.html" },
+        },
         else => return error.UnsupportedPlatform,
     };
 

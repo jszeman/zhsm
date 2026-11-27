@@ -418,6 +418,119 @@ pub fn openDrawing(io: Io, gpa: Allocator, path: []const u8, msg: *[]const u8) !
     return out.written();
 }
 
+/// The old generator's page template and the script that lets the saved
+/// page be zoomed and panned in a browser.
+const page_template = @embedFile("html/template.html");
+const page_script = @embedFile("html/wheel.js");
+
+/// The drawing .html to save the GUI's drawing to when `path` is open:
+/// the one the project settings name for it, or `path` itself if it is a
+/// .html file. Allocations go to `gpa`, use an arena. On
+/// error.ProjectError `msg` describes the problem.
+pub fn drawingPathFor(io: Io, gpa: Allocator, path: []const u8, msg: *[]const u8) ![]const u8 {
+    const prj = try Project.load(io, gpa, path, msg);
+    if (!isHtml(prj.drawing_path)) {
+        // Never overwrite a source file with the page.
+        const name = std.fs.path.basename(prj.entry_path);
+        if (prj.config_path) |config| {
+            return fail(gpa, msg, "cannot save the drawing: {s} names no .html \"drawing\" for {s}", .{ config, name });
+        }
+        return fail(gpa, msg, "cannot save the drawing: no .chsm/{s}.json or .chsm/settings.json names a drawing for {s}", .{ std.fs.path.stem(name), name });
+    }
+    return prj.drawing_path;
+}
+
+fn isHtml(path: []const u8) bool {
+    const ext = std.fs.path.extension(path);
+    return std.ascii.eqlIgnoreCase(ext, ".html") or std.ascii.eqlIgnoreCase(ext, ".htm");
+}
+
+/// Build a drawing page like the old generator: `svg` is the editor's
+/// drawing (the inner HTML of its <main>), `json_text` the drawing data,
+/// and `css` the editor's drawing.css. Line endings are "\n".
+pub fn drawingPage(gpa: Allocator, svg: []const u8, json_text: []const u8, css: []const u8) ![]const u8 {
+    const lf = struct {
+        fn f(a: Allocator, s: []const u8) ![]const u8 {
+            return std.mem.replaceOwned(u8, a, s, "\r\n", "\n");
+        }
+    }.f;
+    return pyFormat(gpa, try lf(gpa, page_template), &.{
+        .{ "style", try lf(gpa, css) },
+        .{ "drawing", try lf(gpa, svg) },
+        .{ "json_data", try lf(gpa, json_text) },
+        .{ "script", try lf(gpa, page_script) },
+    });
+}
+
+/// Python's str.format, limited to named fields: "{name}" is replaced by
+/// its value, "{{" and "}}" become "{" and "}".
+fn pyFormat(gpa: Allocator, template: []const u8, fields: []const struct { []const u8, []const u8 }) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    outer: while (i < template.len) {
+        const c = template[i];
+        if ((c == '{' or c == '}') and i + 1 < template.len and template[i + 1] == c) {
+            try out.append(gpa, c);
+            i += 2;
+            continue;
+        }
+        if (c == '{') {
+            for (fields) |field| {
+                const name, const value = field;
+                if (std.mem.startsWith(u8, template[i + 1 ..], name) and
+                    i + 1 + name.len < template.len and template[i + 1 + name.len] == '}')
+                {
+                    try out.appendSlice(gpa, value);
+                    i += name.len + 2;
+                    continue :outer;
+                }
+            }
+        }
+        try out.append(gpa, c);
+        i += 1;
+    }
+    return out.items;
+}
+
+/// Save the GUI's drawing to `html_path` (see drawingPage). An existing
+/// file keeps its line endings; missing folders are created. On
+/// error.ProjectError `msg` describes the problem.
+pub fn saveDrawing(
+    io: Io,
+    gpa: Allocator,
+    html_path: []const u8,
+    svg: []const u8,
+    json_text: []const u8,
+    css: []const u8,
+    msg: *[]const u8,
+) !void {
+    // Don't write a page the generator could not read back.
+    _ = std.json.parseFromSliceLeaky(Value, gpa, json_text, .{}) catch |err|
+        return fail(gpa, msg, "cannot save {s}: invalid drawing JSON: {t}", .{ html_path, err });
+
+    const cwd = Io.Dir.cwd();
+    var eol: []const u8 = "\n";
+    if (cwd.readFileAlloc(io, html_path, gpa, .unlimited)) |old| {
+        eol = detectEol(old);
+    } else |err| switch (err) {
+        error.Canceled, error.OutOfMemory => |e| return e,
+        else => {},
+    }
+
+    const page = try withLineEndings(gpa, try drawingPage(gpa, svg, json_text, css), eol);
+
+    if (std.fs.path.dirname(html_path)) |dir| {
+        cwd.createDirPath(io, dir) catch |err| switch (err) {
+            error.Canceled => return error.Canceled,
+            else => return fail(gpa, msg, "cannot create {s}: {t}", .{ dir, err }),
+        };
+    }
+    cwd.writeFile(io, .{ .sub_path = html_path, .data = page }) catch |err| switch (err) {
+        error.Canceled => return error.Canceled,
+        else => return fail(gpa, msg, "cannot write {s}: {t}", .{ html_path, err }),
+    };
+}
+
 // -------------------------------------------------------------------------
 // Tests
 
@@ -633,4 +746,68 @@ test "Project: no configuration" {
     try testing.expect(prj.config_path == null);
     try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, .null, &msg));
     try testing.expectStringStartsWith(msg, "no code generation jobs");
+}
+
+test "pyFormat" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const out = try pyFormat(arena.allocator(), "a {{ {x} }} {y}{x} {z} {", &.{ .{ "x", "1" }, .{ "y", "22" } });
+    try testing.expectEqualStrings("a { 1 } 221 {z} {", out);
+}
+
+test "drawingPage: the old generator's page" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const page = try drawingPage(arena.allocator(), "<svg>S</svg>", "{\"states\": {}}", ".x { a: b; }\r\n");
+
+    try testing.expect(std.mem.indexOf(u8, page, "<main>\n        <svg>S</svg>\n    </main>") != null);
+    try testing.expect(std.mem.indexOf(u8, page, "        html, body {\n") != null);
+    try testing.expect(std.mem.indexOf(u8, page, "        .x { a: b; }\n") != null);
+    try testing.expect(std.mem.indexOf(u8, page, "const zoom_speed") != null);
+    try testing.expect(std.mem.indexOf(u8, page, "\r") == null);
+    try testing.expectEqualStrings("{\"states\": {}}", std.mem.trim(u8, extractDrawingJson(page).?, " \n"));
+}
+
+test "saveDrawing: round trip, new folder, kept line endings" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+    var msg: []const u8 = "";
+
+    const json_text = "{\n    \"states\": {\n        \"s\": {\"title\": \"A < B\"}\n    }\n}";
+
+    // A new file in a new folder: "\n".
+    const new_path = try t.path("doc/new.html");
+    try saveDrawing(testing.io, gpa, new_path, "<svg/>", json_text, "", &msg);
+    const drawing = try readDrawing(testing.io, gpa, new_path, &msg);
+    try testing.expectEqualStrings("A < B", drawing.object.get("states").?.object.get("s").?.object.get("title").?.string);
+    try testing.expect(std.mem.indexOf(u8, try t.read("doc/new.html"), "\r") == null);
+
+    // An existing CRLF file stays CRLF.
+    try t.write("doc/old.html", "<html>\r\n</html>\r\n");
+    try saveDrawing(testing.io, gpa, try t.path("doc/old.html"), "<svg/>", json_text, "", &msg);
+    const saved = try t.read("doc/old.html");
+    try testing.expectEqual(std.mem.count(u8, saved, "\n"), std.mem.count(u8, saved, "\r\n"));
+    _ = try readDrawing(testing.io, gpa, try t.path("doc/old.html"), &msg);
+
+    // Invalid JSON is not written.
+    try testing.expectError(error.ProjectError, saveDrawing(testing.io, gpa, try t.path("doc/bad.html"), "", "{", "", &msg));
+    try testing.expectError(error.FileNotFound, t.tmp.dir.access(testing.io, "doc/bad.html", .{}));
+}
+
+test "drawingPathFor: never a source file" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+    var msg: []const u8 = "";
+
+    try t.write("main.c", "");
+    try t.write("other.c", "");
+    try t.write("doc/main.html", "");
+    try t.write(".chsm/settings.json", "{\"main.c\": {\"drawing\": \"doc/main.html\"}}");
+
+    try testing.expectEqualStrings(try t.path("doc/main.html"), try drawingPathFor(testing.io, gpa, try t.path("main.c"), &msg));
+    try testing.expectEqualStrings(try t.path("doc/main.html"), try drawingPathFor(testing.io, gpa, try t.path("doc/main.html"), &msg));
+    try testing.expectError(error.ProjectError, drawingPathFor(testing.io, gpa, try t.path("other.c"), &msg));
+    try testing.expectStringStartsWith(msg, "cannot save the drawing: ");
 }

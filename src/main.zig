@@ -107,6 +107,8 @@ fn handleConnection(io: Io, gpa: std.mem.Allocator, public_dir: ?[]const u8, str
             handlePickFile(io, gpa, &req)
         else if (std.mem.eql(u8, target_path, "/api/codegen"))
             handleCodegen(io, gpa, &req)
+        else if (std.mem.eql(u8, target_path, "/api/save"))
+            handleSave(io, gpa, &req, public_dir)
         else
             serveFile(io, gpa, &req, public_dir);
 
@@ -136,32 +138,7 @@ fn handleCodegen(io: std.Io, gpa: std.mem.Allocator, req: *std.http.Server.Reque
         return;
     }
 
-    // Buffer for the HTTP body-framing machinery (chunked/content-length
-    // bookkeeping) - not a size cap on the body itself, that's enforced
-    // below via the `.limited(...)` passed to allocRemaining.
-    var body_framing_buf: [4096]u8 = undefined;
-    const body_reader = req.readerExpectContinue(&body_framing_buf) catch |err| {
-        log.err("failed to prepare request body reader: {t}", .{err});
-        try req.respond("400 Bad Request", .{ .status = .bad_request });
-        return;
-    };
-
-    const raw_body = body_reader.allocRemaining(arena, .limited(MAX_CODEGEN_BODY_SIZE)) catch |err| switch (err) {
-        error.StreamTooLong => {
-            try req.respond("413 Payload Too Large", .{ .status = .payload_too_large });
-            return;
-        },
-        else => return err,
-    };
-
-    var parsed = std.json.parseFromSlice(std.json.Value, arena, raw_body, .{}) catch |err| {
-        log.err("invalid JSON in /api/codegen body: {t}", .{err});
-        try req.respond("400 Bad Request: invalid JSON", .{ .status = .bad_request });
-        return;
-    };
-    defer parsed.deinit();
-
-    const body = parsed.value;
+    const body = try readJsonBody(arena, req) orelse return;
     const path = if (body == .object) body.object.get("path") else null;
     const drawing = if (body == .object) body.object.get("data") else null;
     if (path == null or path.? != .string or drawing == null) {
@@ -180,6 +157,128 @@ fn handleCodegen(io: std.Io, gpa: std.mem.Allocator, req: *std.http.Server.Reque
         .status = if (report.ok) .ok else .unprocessable_entity,
         .extra_headers = &.{.{ .name = "content-type", .value = "text/plain; charset=utf-8" }},
     });
+}
+
+/// Read and parse a JSON request body. Responds with an error and returns
+/// null if the body is missing, too large or not JSON.
+fn readJsonBody(arena: std.mem.Allocator, req: *std.http.Server.Request) !?std.json.Value {
+    // Buffer for the HTTP body-framing machinery (chunked/content-length
+    // bookkeeping) - not a size cap on the body itself, that's enforced
+    // below via the `.limited(...)` passed to allocRemaining.
+    var body_framing_buf: [4096]u8 = undefined;
+    const body_reader = req.readerExpectContinue(&body_framing_buf) catch |err| {
+        log.err("failed to prepare request body reader: {t}", .{err});
+        try req.respond("400 Bad Request", .{ .status = .bad_request });
+        return null;
+    };
+
+    const raw_body = body_reader.allocRemaining(arena, .limited(MAX_CODEGEN_BODY_SIZE)) catch |err| switch (err) {
+        error.StreamTooLong => {
+            try req.respond("413 Payload Too Large", .{ .status = .payload_too_large });
+            return null;
+        },
+        else => return err,
+    };
+
+    return std.json.parseFromSliceLeaky(std.json.Value, arena, raw_body, .{}) catch |err| {
+        log.err("invalid JSON in {s} body: {t}", .{ req.head.target, err });
+        try req.respond("400 Bad Request: invalid JSON", .{ .status = .bad_request });
+        return null;
+    };
+}
+
+fn stringField(v: std.json.Value, name: []const u8) ?[]const u8 {
+    if (v != .object) return null;
+    const f = v.object.get(name) orelse return null;
+    return if (f == .string) f.string else null;
+}
+
+fn respondText(req: *std.http.Server.Request, status: std.http.Status, text: []const u8) !void {
+    try req.respond(text, .{
+        .status = status,
+        .extra_headers = &.{.{ .name = "content-type", .value = "text/plain; charset=utf-8" }},
+    });
+}
+
+/// POST /api/save - saves the editor's drawing as a page like the old
+/// generator did. The body is
+///
+///     {"path": <the opened file, or null>, "svg": <the drawing's SVG>,
+///      "json": <the drawing data as text>}
+///
+/// The page goes to the drawing the project settings name for `path`
+/// (e.g. main.c -> doc/main.html), or to `path` itself if it is a .html
+/// file. Without a path a "Save As" dialog asks where; 204 if canceled.
+/// Responds {"path", "fname", "drawing_path"} like /api/pick-file, where
+/// "path" is the file the GUI should keep using.
+fn handleSave(io: Io, gpa: std.mem.Allocator, req: *std.http.Server.Request, public_dir: ?[]const u8) !void {
+    var arena_state = std.heap.ArenaAllocator.init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    if (req.head.method != .POST) {
+        try req.respond("405 Method Not Allowed", .{
+            .status = .method_not_allowed,
+            .extra_headers = &.{.{ .name = "allow", .value = "POST" }},
+        });
+        return;
+    }
+
+    const body = try readJsonBody(arena, req) orelse return;
+    const svg = stringField(body, "svg");
+    const json_text = stringField(body, "json");
+    if (svg == null or json_text == null) {
+        try req.respond("400 Bad Request: expected {\"path\": ..., \"svg\": ..., \"json\": ...}", .{ .status = .bad_request });
+        return;
+    }
+    const opened: ?[]const u8 = if (stringField(body, "path")) |p| (if (p.len > 0) p else null) else null;
+
+    var msg: []const u8 = "";
+    const html_path = if (opened) |p|
+        project.drawingPathFor(io, arena, p, &msg) catch |err| switch (err) {
+            error.ProjectError => {
+                log.err("{s}", .{msg});
+                return respondText(req, .unprocessable_entity, msg);
+            },
+            else => return err,
+        }
+    else
+        try ui.saveFileNative(io, arena) orelse {
+            try req.respond("", .{ .status = .no_content });
+            return;
+        };
+
+    const css = try drawingCss(io, arena, public_dir);
+    project.saveDrawing(io, arena, html_path, svg.?, json_text.?, css, &msg) catch |err| switch (err) {
+        error.ProjectError => {
+            log.err("{s}", .{msg});
+            return respondText(req, .unprocessable_entity, msg);
+        },
+        else => return err,
+    };
+    log.info("saved drawing {s}", .{html_path});
+
+    const path = opened orelse html_path;
+    const response = try std.json.Stringify.valueAlloc(arena, .{
+        .path = path,
+        .fname = std.fs.path.basename(path),
+        .drawing_path = html_path,
+    }, .{});
+    try req.respond(response, .{
+        .status = .ok,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json; charset=utf-8" }},
+    });
+}
+
+/// The editor's drawing.css, which the saved page embeds.
+fn drawingCss(io: Io, arena: std.mem.Allocator, public_dir: ?[]const u8) ![]const u8 {
+    const dir = public_dir orelse return embeddedFile("drawing.css") orelse "";
+    var root = try Io.Dir.cwd().openDir(io, dir, .{});
+    defer root.close(io);
+    return root.readFileAlloc(io, "drawing.css", arena, .unlimited) catch |err| switch (err) {
+        error.FileNotFound => "",
+        else => return err,
+    };
 }
 
 const CodegenReport = struct {

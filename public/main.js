@@ -478,10 +478,7 @@ class App {
 				break;
 
 			case 'SAVE':
-				this.model.set_view(this.gui.get_view());
-				this.busy = true;
-				this.backend_save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
-				this.busy = false;
+				this.save_and_generate(false);
 				break;
 
 			case 'OPEN':
@@ -491,19 +488,7 @@ class App {
 				break;
 
 			case 'CODE_GEN':
-				this.model.set_view(this.gui.get_view());
-				this.busy = true;
-				this.backend_save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
-				this.backend_genereate_code();
-				this.busy = false;
-				break;
-
-			case 'SAVE_RESULT':
-				console.log(data);
-				this.file_name = data.filename;
-				this.title.textContent = this.file_name;
-				this.filepath = data.filepath;
-				this.model.clr_changed();
+				this.save_and_generate(true);
 				break;
 
 			case 'CODEGEN_RESULT':
@@ -570,9 +555,59 @@ class App {
 	}
 
 	
-	backend_save_state_machine(inner_html, data_str, filepath)
+	// Save the drawing, then generate the code if asked. Generation uses
+	// the same drawing that was just saved, and is skipped if saving
+	// failed or was canceled.
+	async save_and_generate(generate)
 	{
-		//TODO
+		if (this.busy) return;
+		this.busy = true;
+		try {
+			this.model.set_view(this.gui.get_view());
+			const saved = await this.backend_save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
+			if (saved && generate) {
+				await this.backend_genereate_code();
+			}
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	// Returns true if the drawing was saved. Without a file path the
+	// server asks where to save it.
+	async backend_save_state_machine(inner_html, data_str, filepath)
+	{
+		try {
+			const res = await fetch('/api/save', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ path: filepath, svg: inner_html, json: data_str }),
+			});
+
+			if (res.status === 204) {
+				console.log('Save canceled.');
+				return false;
+			}
+			if (!res.ok) {
+				const msg = await res.text();
+				console.log(`Save failed: ${res.status} ${res.statusText}: ${msg}`);
+				alert(`Cannot save the drawing:\n${msg || res.statusText}`);
+				return false;
+			}
+
+			const result = await res.json();
+			console.log(`Saved drawing in ${result.drawing_path}`);
+			this.filepath = result.path;
+			this.file_name = result.fname;
+			this.title.textContent = this.file_name;
+			document.title = this.file_name;
+			this.model.clr_changed();
+			return true;
+		} catch (err) {
+			console.log(`Save request failed: ${err}`);
+			alert(`Save request failed: ${err}`);
+			return false;
+		}
 	}
 
 	clear_sidebar()
