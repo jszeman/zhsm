@@ -241,7 +241,18 @@ pub fn lexer(gpa: Allocator, txt: []const u8, error_str: ?*[]const u8) !std.Arra
                         token.start(.START, row, col);
                     }
                 },
-                else => {},
+                // ';' separates function calls in a "{ ... }" group, as in C.
+                0, '\r', ';' => {},
+                else => {
+                    if (error_str != null) {
+                        const msg = if (std.ascii.isPrint(c))
+                            try std.fmt.allocPrint(gpa, "Unexpected character '{c}'", .{c})
+                        else
+                            "Unexpected character";
+                        error_str.?.* = try error_desc(gpa, txt, msg, row, col);
+                    }
+                    return error.UnexpectedCharacter;
+                },
             },
             .ID => switch (c) {
                 'a'...'z', 'A'...'Z', '0'...'9', '_' => {},
@@ -263,10 +274,10 @@ pub fn lexer(gpa: Allocator, txt: []const u8, error_str: ?*[]const u8) !std.Arra
                 ')' => {
                     paren_cnt -= 1;
                     if (paren_cnt == 0) {
+                        // The ')' ends the token; it is not looked at again.
                         token.slice = txt[token_start..i];
                         try tokens.append(gpa, token);
                         token.start(.START, row, col);
-                        continue :sw .START;
                     }
                 },
                 0 => {
@@ -288,10 +299,10 @@ pub fn lexer(gpa: Allocator, txt: []const u8, error_str: ?*[]const u8) !std.Arra
             },
             .SLASH_PLUS => switch (c) {
                 '+' => {
+                    // The '+' ends the token; it is not looked at again.
                     token.slice = txt[token_start .. i + 1];
                     try tokens.append(gpa, token);
                     token.start(.START, row, col);
-                    continue :sw .START;
                 },
                 else => {},
             },
@@ -326,6 +337,26 @@ test "lexer" {
     // for (t.items) |s| {
     //     std.debug.print("{s}\n", .{s.slice});
     // }
+}
+
+test "lexer: unexpected characters" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+    var error_str: []const u8 = "";
+
+    try std.testing.expectError(error.UnexpectedCharacter, lexer(gpa, "entry/func)", &error_str));
+    try std.testing.expectEqualStrings("Unexpected character ')' at row 0 column 10:\nentry/func)\n__________^\n", error_str);
+
+    for ([_][]const u8{ "SIG/ f() ! x", "entry/ f(); 123", "SIG/ f(),g()", "SIG/ f() = 1", "x/ \xc3\xa1()" }) |txt| {
+        try std.testing.expectError(error.UnexpectedCharacter, lexer(gpa, txt, null));
+    }
+
+    // Still fine: ';' between calls, CR, and the characters that end a
+    // token (')' of a parameter list, '+' of "/+").
+    for ([_][]const u8{ "exit/ { f1(a); f2(b(c)); }\r\n", "SIG/+ f(x)", "SIG [g(a)]/ f() // a ) comment!" }) |txt| {
+        _ = try lexer(gpa, txt, null);
+    }
 }
 
 fn expectEqualTokens(f: TokenFormat, s: []const u8, row: u32, col: u32, t: Token) !void {
