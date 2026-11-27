@@ -1256,7 +1256,7 @@ class App {
 		evt.preventDefault();
 
 		const p = this.gui.get_absolute_pos(evt);
-		const line = this.model.transition_get_line_index(trans_id, p);
+		const line = this.model.transition_prepare_drag(trans_id, this.model.transition_get_line_index(trans_id, p));
 
 		this.drag_data.trans_id = trans_id;
 		this.drag_data.line = line;

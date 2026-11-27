@@ -685,7 +685,7 @@ export class Model {
 
 		t.vertices.splice(line_idx+1);
 		const [l] = t.vertices.slice(-1);
-		t.vertices.push(l, l);
+		t.vertices.push([...l], [...l]); // copies: no vertex may be shared
 
 		const v = t.vertices[0];
 
@@ -1235,6 +1235,36 @@ export class Model {
 	}
 
 
+	// A segment is dragged perpendicular to itself, which moves both of its
+	// vertices. That keeps the path orthogonal only if each neighbouring
+	// segment is perpendicular to it, or has zero length (a "hinge" that
+	// grows into the connecting piece). A neighbour on the same axis gets a
+	// hinge inserted here, before the drag. Returns the dragged segment's
+	// index after the insertion.
+	transition_prepare_drag(tr_id, line_idx)
+	{
+		if (line_idx == null) return null;
+
+		const v = this.get_transition(tr_id).vertices;
+		const same_axis = (p, a, b) =>
+			!(p[0] === a[0] && p[1] === a[1]) && // p-a is not already a hinge
+			(((p[0] === a[0]) && (a[0] === b[0])) || ((p[1] === a[1]) && (a[1] === b[1])));
+
+		const [a, b] = [v[line_idx], v[line_idx + 1]];
+
+		if ((line_idx + 2 < v.length) && same_axis(v[line_idx + 2], b, a))
+		{
+			v.splice(line_idx + 1, 0, [...b]);
+		}
+		if ((line_idx > 0) && same_axis(v[line_idx - 1], a, b))
+		{
+			v.splice(line_idx, 0, [...a]);
+			line_idx++;
+		}
+
+		return line_idx;
+	}
+
 	transition_drag(tr_id, line_idx, p, label_width)
 	{
 		if (line_idx == null)
@@ -1364,14 +1394,23 @@ export class Model {
 
 		if (t.vertices.length < 6) return;
 
-		t.vertices = t.vertices.filter((v, i, a) => {
-			if (i === 0) return true;
-			if (i === (a.length - 1)) return true;
-			if ((v[0] === a[i-1][0]) && (v[0] === a[i+1][0])) return false;
-			if ((v[1] === a[i-1][1]) && (v[1] === a[i+1][1])) return false; 
-
-			return true;
-		});
+		// Drop the vertices that lie on a straight line between the last
+		// kept vertex and the next one. Comparing with the last *kept*
+		// vertex matters at a corner with a hinge (a duplicated vertex):
+		// only one copy may go, or the corner is cut diagonally.
+		const v = t.vertices;
+		const kept = [v[0]];
+		for (let i = 1; i < v.length - 1; i++)
+		{
+			const prev = kept[kept.length - 1];
+			const next = v[i + 1];
+			const straight =
+				((v[i][0] === prev[0]) && (v[i][0] === next[0])) ||
+				((v[i][1] === prev[1]) && (v[i][1] === next[1]));
+			if (!straight) kept.push(v[i]);
+		}
+		kept.push(v[v.length - 1]);
+		t.vertices = kept;
 
 		this.changes.trans_redraw.push([tr_id, t]);
 	}
@@ -1433,7 +1472,7 @@ export class Model {
 
 		const [x0, y0] = tr.vertices[0];
 		const [x1, y1] = tr.vertices[1];
-		const [xe, ye] = tr.vertices.slice(-1);
+		const [xe, ye] = tr.vertices[tr.vertices.length - 1];
 
 		// Check if the start connector has moved
 		if ((sx !== x0) || (sy !== y0))
@@ -1462,9 +1501,31 @@ export class Model {
 					break;
 				
 				case 'all':
-					tr.vertices[1][0] = sx;
-					tr.vertices[1][1] = sy;
+				{
+					// An initial state can be left in any direction. Move
+					// the second vertex along the second segment, so both
+					// the first and the second segment stay straight.
+					// (Moving it onto the state collapses the first segment
+					// and leaves the second one diagonal.)
+					const v2 = tr.vertices[2];
+					if (v2 && (y1 === v2[1]) && (x1 !== v2[0]))
+					{
+						tr.vertices[1][0] = sx; // second segment horizontal
+					}
+					else if (v2 && (x1 === v2[0]) && (y1 !== v2[1]))
+					{
+						tr.vertices[1][1] = sy; // second segment vertical
+					}
+					else if (x0 === x1)
+					{
+						tr.vertices[1][0] = sx; // keep a vertical first segment
+					}
+					else
+					{
+						tr.vertices[1][1] = sy;
+					}
 					break;
+				}
 			}
 		}
 
