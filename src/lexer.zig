@@ -69,7 +69,12 @@ fn handle_keywords(s: []const u8) TokenFormat {
     return .ID;
 }
 
-/// Construct a user friendly error text.
+/// The position of the last error described by error_desc in this thread,
+/// so callers can point at it (e.g. the GUI marks the line). Reset it
+/// before parsing.
+pub threadlocal var error_pos: ?struct { row: u32, col: u32 } = null;
+
+/// Construct a user friendly error text. Also sets error_pos.
 ///
 /// Example:
 /// txt =
@@ -92,6 +97,8 @@ pub fn error_desc(
     row: u32,
     col: u32,
 ) ![]u8 {
+    error_pos = .{ .row = row, .col = col };
+
     var result = std.ArrayList(u8).empty;
     errdefer result.deinit(gpa);
 

@@ -24,6 +24,8 @@ class App {
 		};
 		this.file_name = '';
 		this.filepath = null;
+		// The drawing object the last code generation error is about.
+		this.error_location = null;
 		
 		this.model.states().map(s => this.render_state(s), this);
 		this.model.transitions().map(t => this.render_transiton(t), this);
@@ -125,6 +127,7 @@ class App {
 	load_model(data)
 	{
 		this.gui.clear();
+		this.error_location = null;
 
 		const backend_data = JSON.parse(data);
 		this.model = new Model(backend_data.drawing);
@@ -228,6 +231,8 @@ class App {
 
 	save_state()
 	{
+		// The drawing changed: the error marks may no longer be right.
+		this.clear_error_location();
 		if (this.model.save_state(this.gui.get_view()))
 		{
 			this.title.textContent = '*' + this.file_name;
@@ -556,7 +561,14 @@ class App {
 
 			const report = await res.json();
 			if (report.error) {
-				this.terminal.error(`Code generation failed: ${report.error}`);
+				const location = report.location;
+				if (location) {
+					this.show_error_location(location);
+					this.terminal.error(`Code generation failed: ${report.error}`,
+						() => this.show_error_location(location));
+				} else {
+					this.terminal.error(`Code generation failed: ${report.error}`);
+				}
 			}
 			for (const job of report.jobs) {
 				if (job.ok) {
@@ -585,6 +597,8 @@ class App {
 		if (this.busy) return;
 		this.busy = true;
 		try {
+			// Before saving: the marks must not end up in the saved page.
+			this.clear_error_location();
 			this.model.set_view(this.gui.get_view());
 			const saved = await this.backend_save_state_machine(this.main.innerHTML, this.model.get_data_string(), this.filepath);
 			if (saved && generate) {
@@ -628,6 +642,43 @@ class App {
 			this.terminal.error(`Save request failed: ${err}`);
 			return false;
 		}
+	}
+
+	// Mark the state or transition a code generation error is about
+	// ({kind, id, row, col} from the server), bring it into view and
+	// select it, so its text can be fixed right away.
+	show_error_location(location)
+	{
+		this.clear_error_location();
+
+		const {kind, id, row} = location;
+		const obj = kind === 'state' ? this.gui.states[id] : this.gui.paths[id];
+		if (!obj) return; // Deleted since.
+
+		obj.mark_error(row);
+		this.error_location = location;
+		this.gui.reveal(id);
+
+		if (this.state === this.idle_state)
+		{
+			this.dim_object();
+			this.drop_selection();
+			this.cache_text_changes();
+			this.prop_editor.obj_id = id;
+			this.prop_editor.obj_type = kind;
+			this.highlight_object();
+			this.show_obj_text();
+		}
+	}
+
+	clear_error_location()
+	{
+		if (!this.error_location) return;
+
+		const {kind, id} = this.error_location;
+		const obj = kind === 'state' ? this.gui.states[id] : this.gui.paths[id];
+		if (obj) obj.clear_error();
+		this.error_location = null;
 	}
 
 	clear_sidebar()

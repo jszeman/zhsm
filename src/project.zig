@@ -44,6 +44,8 @@ pub const Job = struct {
     insert: ?Insert = null,
 };
 
+pub const ErrorLocation = codegen.ErrorLocation;
+
 pub const JobResult = struct {
     title: []const u8,
     /// Absolute path of the generated (or updated) file.
@@ -123,12 +125,21 @@ pub const Project = struct {
             error.Canceled, error.OutOfMemory => |e| return e,
             else => return error.ProjectError,
         };
-        return self.generateFrom(io, gpa, drawing, msg);
+        return self.generateFrom(io, gpa, drawing, msg, null);
     }
 
     /// Run all jobs with `drawing` (the drawing's JSON object), e.g. the
     /// unsaved state from the GUI. A failing job does not stop the others.
-    pub fn generateFrom(self: Project, io: Io, gpa: Allocator, drawing: Value, msg: *[]const u8) ![]JobResult {
+    /// If the drawing cannot be processed, `location` (if given) is set to
+    /// the object the error is about, when known.
+    pub fn generateFrom(
+        self: Project,
+        io: Io,
+        gpa: Allocator,
+        drawing: Value,
+        msg: *[]const u8,
+        location: ?*?codegen.ErrorLocation,
+    ) ![]JobResult {
         if (self.jobs.len == 0) {
             return fail(gpa, msg, "no code generation jobs defined for {s}", .{std.fs.path.basename(self.entry_path)});
         }
@@ -137,13 +148,16 @@ pub const Project = struct {
         try input.object.put(gpa, "data", drawing);
 
         var ir = try codegen.IR.init(gpa);
-        ir.process(gpa, input) catch |err| switch (err) {
-            error.MissingField => return fail(gpa, msg, "cannot process the drawing {s}: missing field \"{s}\"", .{ self.drawing_path, codegen.error_field }),
-            error.ExpectedObject => return fail(gpa, msg, "cannot process the drawing {s}: \"{s}\" is looked up in something that is not an object", .{ self.drawing_path, codegen.error_field }),
-            else => if (ir.error_msg.len > 0)
-                return fail(gpa, msg, "cannot process the drawing {s}\n{s}", .{ self.drawing_path, ir.error_msg })
-            else
-                return fail(gpa, msg, "cannot process the drawing {s}: {t}", .{ self.drawing_path, err }),
+        ir.process(gpa, input) catch |err| {
+            if (location) |loc| loc.* = ir.error_location;
+            return switch (err) {
+                error.MissingField => fail(gpa, msg, "cannot process the drawing {s}: missing field \"{s}\"", .{ self.drawing_path, codegen.error_field }),
+                error.ExpectedObject => fail(gpa, msg, "cannot process the drawing {s}: \"{s}\" is looked up in something that is not an object", .{ self.drawing_path, codegen.error_field }),
+                else => if (ir.error_msg.len > 0)
+                    fail(gpa, msg, "cannot process the drawing {s}\n{s}", .{ self.drawing_path, ir.error_msg })
+                else
+                    fail(gpa, msg, "cannot process the drawing {s}: {t}", .{ self.drawing_path, err }),
+            };
         };
 
         const results = try gpa.alloc(JobResult, self.jobs.len);
@@ -734,7 +748,7 @@ test "Project: invalid drawing names the missing field" {
     const model = try std.json.parseFromSliceLeaky(Value, gpa,
         \\{"data": {"states": {}}, "changes": {}, "options": {}}
     , .{});
-    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, model, &msg));
+    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, model, &msg, null));
     try testing.expect(std.mem.endsWith(u8, msg, "missing field \"states\""));
 }
 
@@ -762,21 +776,27 @@ test "Project: syntax errors in the drawing say where" {
     ;
 
     // In a state's text: the state, the parser's message, the text and a
-    // marker under the error.
+    // marker under the error. The location is the state and the line.
     const bad_text = try std.fmt.allocPrint(gpa, "{{\"states\": {{{s}}}, {s}}}", .{
-        try std.mem.replaceOwned(u8, gpa, states, "[ARROW]", "[\"entry/ f(x\"]"),
+        try std.mem.replaceOwned(u8, gpa, states, "[ARROW]", "[\"entry/\", \"X/ f(x\"]"),
         try std.mem.replaceOwned(u8, gpa, rest, "LABEL", "\"SIG\""),
     });
-    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, try std.json.parseFromSliceLeaky(Value, gpa, bad_text, .{}), &msg));
-    try testing.expectStringEndsWith(msg, "\nin the text of state A: Expected a ) at row 0 column 10:\nentry/ f(x\n__________^");
+    var location: ?codegen.ErrorLocation = null;
+    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, try std.json.parseFromSliceLeaky(Value, gpa, bad_text, .{}), &msg, &location));
+    try testing.expectStringEndsWith(msg, "\nin the text of state A: Expected a ) at row 1 column 6:\nentry/\nX/ f(x\n______^");
+    try testing.expectEqualDeep(codegen.ErrorLocation{ .kind = "state", .id = "a", .row = 1, .col = 6 }, location.?);
 
     // In a transition label.
     const bad_label = try std.fmt.allocPrint(gpa, "{{\"states\": {{{s}}}, {s}}}", .{
         try std.mem.replaceOwned(u8, gpa, states, "[ARROW]", "[]"),
         try std.mem.replaceOwned(u8, gpa, rest, "LABEL", "\"SIG [g( / f()\""),
     });
-    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, try std.json.parseFromSliceLeaky(Value, gpa, bad_label, .{}), &msg));
+    location = null;
+    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, try std.json.parseFromSliceLeaky(Value, gpa, bad_label, .{}), &msg, &location));
     try testing.expect(std.mem.indexOf(u8, msg, "in the label of the transition A -> B: ") != null);
+    try testing.expectEqualStrings("transition", location.?.kind);
+    try testing.expectEqualStrings("t", location.?.id);
+    try testing.expect(location.?.row != null);
 }
 
 test "Project: no configuration" {
@@ -788,7 +808,7 @@ test "Project: no configuration" {
     var msg: []const u8 = "";
     const prj = try Project.load(testing.io, gpa, try t.path("x.h"), &msg);
     try testing.expect(prj.config_path == null);
-    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, .null, &msg));
+    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, .null, &msg, null));
     try testing.expectStringStartsWith(msg, "no code generation jobs");
 }
 

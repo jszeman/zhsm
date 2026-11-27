@@ -286,6 +286,9 @@ const CodegenReport = struct {
     ok: bool,
     /// Why no job could run (e.g. invalid settings), else null.
     @"error": ?[]const u8 = null,
+    /// The object of the drawing that `error` is about, e.g. the state with
+    /// a syntax error in its text, so the GUI can point at it.
+    location: ?project.ErrorLocation = null,
     jobs: []const Job = &.{},
 
     const Job = struct {
@@ -317,8 +320,9 @@ fn runCodegen(io: std.Io, arena: std.mem.Allocator, path: []const u8, drawing: s
         error.ProjectError => return .{ .ok = false, .@"error" = msg },
         else => return err,
     };
-    const results = prj.generateFrom(io, arena, drawing, &msg) catch |err| switch (err) {
-        error.ProjectError => return .{ .ok = false, .@"error" = msg },
+    var location: ?project.ErrorLocation = null;
+    const results = prj.generateFrom(io, arena, drawing, &msg, &location) catch |err| switch (err) {
+        error.ProjectError => return .{ .ok = false, .@"error" = msg, .location = location },
         else => return err,
     };
 

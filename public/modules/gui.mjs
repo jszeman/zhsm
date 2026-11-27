@@ -59,6 +59,27 @@ export class Gui {
 		this.set_transform();
 	}
 
+	// Pan the view so the state or transition `id` is centered, unless it
+	// is already fully visible. The zoom is not changed.
+	reveal(id)
+	{
+		const obj = (this.states[id] || this.paths[id] || {}).obj;
+		if (!obj) return;
+
+		const view = this.svg.getBoundingClientRect();
+		const box = obj.getBoundingClientRect();
+		const visible = box.left >= view.left && box.right <= view.right &&
+			box.top >= view.top && box.bottom <= view.bottom;
+		if (visible) return;
+
+		const [tx, ty] = this.view.translate;
+		this.view.translate = [
+			tx + (view.left + view.width / 2) - (box.left + box.width / 2),
+			ty + (view.top + view.height / 2) - (box.top + box.height / 2),
+		];
+		this.set_transform();
+	}
+
 	pan_up()
 	{
 		this.view.translate[1] += this.pan_speed;
@@ -298,6 +319,19 @@ export class Gui {
 				const bbox = l.getBBox();
 				return [bbox.width, bbox.height];
 			},
+			// Mark the transition as the location of an error.
+			mark_error()
+			{
+				p.classList.add('transition_line_error');
+				a.classList.add('transition_arrow_error');
+				l.classList.add('transition_label_error');
+			},
+			clear_error()
+			{
+				p.classList.remove('transition_line_error');
+				a.classList.remove('transition_arrow_error');
+				l.classList.remove('transition_label_error');
+			},
 			add_handle_class: function(cl)
 			{
 					p2.classList.add(cl);
@@ -495,6 +529,25 @@ export class Gui {
 			remove_border_class(cl)
 			{
 				border.classList.remove(cl);
+			},
+			// Mark the state, and line `row` of its text if given, as the
+			// location of an error.
+			mark_error(row)
+			{
+				r.classList.add('state_body_error');
+				if (row !== null && row !== undefined && text.childElementCount > 0)
+				{
+					const line = text.children[Math.min(row, text.childElementCount - 1)];
+					line.classList.add('state_text_error');
+				}
+			},
+			clear_error()
+			{
+				r.classList.remove('state_body_error');
+				for (const line of text.children)
+				{
+					line.classList.remove('state_text_error');
+				}
 			},
 			set_text(txt)
 			{

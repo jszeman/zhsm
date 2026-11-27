@@ -238,3 +238,39 @@ td, th {padding-left:1em;}
 .terminal-ok    .terminal-text { color: #6a9955; }
 .terminal-warn  .terminal-text { color: #dcdcaa; }
 .terminal-error .terminal-text { color: #f48771; }
+
+/* The location of a code generation error in the drawing. These live here,
+   not in drawing.css, so a saved drawing page never shows them. */
+.state_body.state_body_error {
+    stroke: #e5484d;
+    stroke-width: 0.5;
+}
+
+.state_text .state_text_error,
+.state_text .state_text_error .function {
+    fill: #e5484d;
+    font-weight: bold;
+}
+
+.transition_line.transition_line_error {
+    stroke: #e5484d;
+    stroke-width: 0.4;
+}
+
+.transition_arrow.transition_arrow_error {
+    fill: #e5484d;
+}
+
+.transition_label.transition_label_error,
+.transition_label_error .function {
+    fill: #e5484d;
+    font-weight: bold;
+}
+
+.terminal-action {
+    cursor: pointer;
+}
+
+.terminal-action:hover .terminal-text {
+    text-decoration: underline;
+}

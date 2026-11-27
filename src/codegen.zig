@@ -1,5 +1,6 @@
 const std = @import("std");
 const parser = @import("parser.zig");
+const lexer = @import("lexer.zig");
 const jinja = @import("vibe_jinja");
 
 const Value = std.json.Value;
@@ -131,11 +132,26 @@ const Step = struct {
 
 const Path = std.ArrayList(Step);
 
+/// The object of the drawing that process() failed on, for the GUI.
+pub const ErrorLocation = struct {
+    /// "state" or "transition" (also for initial transitions).
+    kind: []const u8,
+    /// The object's id in the drawing, e.g. "state_7" or "trans_3".
+    id: []const u8,
+    /// Position of a syntax error in the state's text or the label: the
+    /// row is the line of the text. Null if the error is not a syntax
+    /// error.
+    row: ?u32 = null,
+    col: ?u32 = null,
+};
+
 pub const IR = struct {
     data: std.json.Value,
     /// After process() failed: what is wrong in the drawing and where (for
     /// example a syntax error in a state's text), or "" if not known.
     error_msg: []const u8 = "",
+    /// After process() failed: the object error_msg is about, if known.
+    error_location: ?ErrorLocation = null,
 
     pub fn init(allocator: std.mem.Allocator) !IR {
         var res: IR = .{ .data = .{ .object = .{} } };
@@ -237,6 +253,7 @@ pub const IR = struct {
         if (!std.mem.eql(u8, state_type, "initial")) {
             title = parseStateTitle(try str(src, "title")) catch |err| {
                 self.error_msg = try std.fmt.allocPrint(gpa, "invalid title in state {s}: \"{s}\"", .{ id, try str(src, "title") });
+                self.error_location = .{ .kind = "state", .id = id };
                 return err;
             };
         }
@@ -260,8 +277,10 @@ pub const IR = struct {
 
         const txt = try concat_string_array(gpa, try field(src, "text"));
         var error_str: []const u8 = "";
+        lexer.error_pos = null;
         parser.parse(gpa, txt, &error_str, try self.getStatePtr(id), "", "", "", &self.data) catch |err| {
             self.error_msg = try describeError(gpa, err, error_str, "in the text of state {s}", .{title.name});
+            self.error_location = locate("state", id);
             return err;
         };
     }
@@ -324,6 +343,7 @@ pub const IR = struct {
             const target_title = try str(try self.getState(target), "title");
 
             var error_str: []const u8 = "";
+            lexer.error_pos = null;
 
             const source_state = try self.getState(source);
             const is_initial = std.mem.eql(u8, try str(source_state, "type"), "initial");
@@ -339,9 +359,16 @@ pub const IR = struct {
                     try describeError(gpa, err, error_str, "in the label of the initial transition to {s}", .{target_title})
                 else
                     try describeError(gpa, err, error_str, "in the label of the transition {s} -> {s}", .{ try str(source_state, "title"), target_title });
+                self.error_location = locate("transition", entry.key_ptr.*);
                 return err;
             };
         }
+    }
+
+    /// The location of a failed parse of an object's text.
+    fn locate(kind: []const u8, id: []const u8) ErrorLocation {
+        const pos = lexer.error_pos orelse return .{ .kind = kind, .id = id };
+        return .{ .kind = kind, .id = id, .row = pos.row, .col = pos.col };
     }
 
     /// "<where>: <the parser's description>", or the error's name if the

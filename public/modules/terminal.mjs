@@ -42,10 +42,20 @@ export class Terminal
 		}
 	}
 
-	log(level, text)
+	// `action`, if given, runs when the entry is clicked (e.g. to show where
+	// an error is in the drawing).
+	log(level, text, action)
 	{
 		const entry = document.createElement('div');
 		entry.className = `terminal-entry terminal-${level}`;
+		if (action) {
+			entry.classList.add('terminal-action');
+			entry.title = 'Click to show it in the drawing';
+			entry.addEventListener('click', () => {
+				// Not when the click ends a text selection.
+				if (window.getSelection().isCollapsed) action();
+			});
+		}
 
 		const time = document.createElement('span');
 		time.className = 'terminal-time';
@@ -74,10 +84,10 @@ export class Terminal
 		}
 	}
 
-	info(text)  { this.log('info', text); }
-	ok(text)    { this.log('ok', text); }
-	warn(text)  { this.log('warn', text); }
-	error(text) { this.log('error', text); }
+	info(text, action)  { this.log('info', text, action); }
+	ok(text, action)    { this.log('ok', text, action); }
+	warn(text, action)  { this.log('warn', text, action); }
+	error(text, action) { this.log('error', text, action); }
 
 	clear()
 	{
