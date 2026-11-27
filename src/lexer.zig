@@ -130,21 +130,34 @@ pub fn error_desc(
         current_row += 1;
     }
 
+    // An error at the end of a text that ends with a newline is on the
+    // empty last row, which the loop does not visit.
+    if (row >= current_row) {
+        try result.append(gpa, '\n');
+        for (0..col) |_| {
+            try result.append(gpa, '_');
+        }
+        try result.appendSlice(gpa, "^\n");
+    }
+
     return try result.toOwnedSlice(gpa);
 }
 
-// test "error_desc" {
-//     const desc = try error_desc(
-//         std.testing.allocator,
-//         "SIGNAL1 [guard()]/ func()\nSIGNAL2/ ()\n",
-//         "Expected identifier",
-//         1,
-//         9,
-//     );
-//     defer std.testing.allocator.free(desc);
+test "error_desc" {
+    const gpa = std.testing.allocator;
 
-//     std.debug.print("{s}\n", .{desc});
-// }
+    const desc = try error_desc(gpa, "SIG1/ f()\nSIG2/ ()\nSIG3", "Expected identifier", 1, 6);
+    defer gpa.free(desc);
+    try std.testing.expectEqualStrings(
+        "Expected identifier at row 1 column 6:\nSIG1/ f()\nSIG2/ ()\n______^\nSIG3\n",
+        desc,
+    );
+
+    // At the end of a text ending with a newline: the empty last row.
+    const at_end = try error_desc(gpa, "entry/ f(\n", "Expected a )", 1, 0);
+    defer gpa.free(at_end);
+    try std.testing.expectEqualStrings("Expected a ) at row 1 column 0:\nentry/ f(\n\n^\n", at_end);
+}
 
 pub fn lexer(gpa: Allocator, txt: []const u8, error_str: ?*[]const u8) !std.ArrayList(Token) {
     var tokens = try std.ArrayList(Token).initCapacity(gpa, txt.len / 2);

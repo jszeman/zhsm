@@ -39,7 +39,7 @@ pub fn main(init: std.process.Init) !void {
 
     var ir = try codegen.IR.init(gpa);
     ir.process(gpa, drawing) catch |err| {
-        std.debug.print("{s}: IR.process failed: {t}\n", .{ job_name, err });
+        std.debug.print("{s}: IR.process failed: {t}\n{s}\n", .{ job_name, err, ir.error_msg });
         std.process.exit(1);
     };
     try ir.data.object.put(gpa, "template_params", job.object.get("template_params").?);

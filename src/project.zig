@@ -140,7 +140,10 @@ pub const Project = struct {
         ir.process(gpa, input) catch |err| switch (err) {
             error.MissingField => return fail(gpa, msg, "cannot process the drawing {s}: missing field \"{s}\"", .{ self.drawing_path, codegen.error_field }),
             error.ExpectedObject => return fail(gpa, msg, "cannot process the drawing {s}: \"{s}\" is looked up in something that is not an object", .{ self.drawing_path, codegen.error_field }),
-            else => return fail(gpa, msg, "cannot process the drawing {s}: {t}", .{ self.drawing_path, err }),
+            else => if (ir.error_msg.len > 0)
+                return fail(gpa, msg, "cannot process the drawing {s}\n{s}", .{ self.drawing_path, ir.error_msg })
+            else
+                return fail(gpa, msg, "cannot process the drawing {s}: {t}", .{ self.drawing_path, err }),
         };
 
         const results = try gpa.alloc(JobResult, self.jobs.len);
@@ -733,6 +736,47 @@ test "Project: invalid drawing names the missing field" {
     , .{});
     try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, model, &msg));
     try testing.expect(std.mem.endsWith(u8, msg, "missing field \"states\""));
+}
+
+test "Project: syntax errors in the drawing say where" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+
+    try t.write("x.h", "");
+    try t.write(".chsm/settings.json",
+        \\{"x.h": {"drawing": "x.html", "jobs": [{"output": "out.c", "template": "chsm_c_template.jinja"}]}}
+    );
+    var msg: []const u8 = "";
+    const prj = try Project.load(testing.io, gpa, try t.path("x.h"), &msg);
+
+    const states =
+        \\"__top__": {"title": "__top__", "text": [], "connectors": [], "parent": null, "children": ["a", "b"], "type": "top"},
+        \\"a": {"title": "A", "text": [ARROW], "connectors": ["ca"], "parent": "__top__", "children": [], "type": "normal"},
+        \\"b": {"title": "B", "text": [], "connectors": ["cb"], "parent": "__top__", "children": [], "type": "normal"}
+    ;
+    const rest =
+        \\"connectors": {"ca": {"parent": "a", "dir": "out", "transition": "t"},
+        \\               "cb": {"parent": "b", "dir": "in", "transition": "t"}},
+        \\"transitions": {"t": {"start": "ca", "end": "cb", "label": LABEL}}, "notes": {}
+    ;
+
+    // In a state's text: the state, the parser's message, the text and a
+    // marker under the error.
+    const bad_text = try std.fmt.allocPrint(gpa, "{{\"states\": {{{s}}}, {s}}}", .{
+        try std.mem.replaceOwned(u8, gpa, states, "[ARROW]", "[\"entry/ f(x\"]"),
+        try std.mem.replaceOwned(u8, gpa, rest, "LABEL", "\"SIG\""),
+    });
+    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, try std.json.parseFromSliceLeaky(Value, gpa, bad_text, .{}), &msg));
+    try testing.expectStringEndsWith(msg, "\nin the text of state A: Expected a ) at row 0 column 10:\nentry/ f(x\n__________^");
+
+    // In a transition label.
+    const bad_label = try std.fmt.allocPrint(gpa, "{{\"states\": {{{s}}}, {s}}}", .{
+        try std.mem.replaceOwned(u8, gpa, states, "[ARROW]", "[]"),
+        try std.mem.replaceOwned(u8, gpa, rest, "LABEL", "\"SIG [g( / f()\""),
+    });
+    try testing.expectError(error.ProjectError, prj.generateFrom(testing.io, gpa, try std.json.parseFromSliceLeaky(Value, gpa, bad_label, .{}), &msg));
+    try testing.expect(std.mem.indexOf(u8, msg, "in the label of the transition A -> B: ") != null);
 }
 
 test "Project: no configuration" {

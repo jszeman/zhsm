@@ -133,6 +133,9 @@ const Path = std.ArrayList(Step);
 
 pub const IR = struct {
     data: std.json.Value,
+    /// After process() failed: what is wrong in the drawing and where (for
+    /// example a syntax error in a state's text), or "" if not known.
+    error_msg: []const u8 = "",
 
     pub fn init(allocator: std.mem.Allocator) !IR {
         var res: IR = .{ .data = .{ .object = .{} } };
@@ -233,7 +236,7 @@ pub const IR = struct {
         var title: StateTitle = .{ .name = id, .params = "", .is_call = false };
         if (!std.mem.eql(u8, state_type, "initial")) {
             title = parseStateTitle(try str(src, "title")) catch |err| {
-                std.log.err("invalid title in state {s}: \"{s}\"", .{ id, try str(src, "title") });
+                self.error_msg = try std.fmt.allocPrint(gpa, "invalid title in state {s}: \"{s}\"", .{ id, try str(src, "title") });
                 return err;
             };
         }
@@ -258,7 +261,7 @@ pub const IR = struct {
         const txt = try concat_string_array(gpa, try field(src, "text"));
         var error_str: []const u8 = "";
         parser.parse(gpa, txt, &error_str, try self.getStatePtr(id), "", "", "", &self.data) catch |err| {
-            std.log.err("in state {s} ({s}): {s}", .{ id, title.name, error_str });
+            self.error_msg = try describeError(gpa, err, error_str, "in the text of state {s}", .{title.name});
             return err;
         };
     }
@@ -321,16 +324,34 @@ pub const IR = struct {
             const target_title = try str(try self.getState(target), "title");
 
             var error_str: []const u8 = "";
-            errdefer std.log.err("in transition {s} ({s}): {s}", .{ entry.key_ptr.*, label, error_str });
 
             const source_state = try self.getState(source);
-            if (std.mem.eql(u8, try str(source_state, "type"), "initial")) {
-                try self.add_initial_transition(gpa, try str(source_state, "parent"), target, target_title, label, &error_str);
-            } else {
-                const lca = try self.find_lca(source, target);
-                try parser.parse(gpa, label, &error_str, try self.getStatePtr(source), target, target_title, lca, &self.data);
-            }
+            const is_initial = std.mem.eql(u8, try str(source_state, "type"), "initial");
+            const result = if (is_initial)
+                self.add_initial_transition(gpa, try str(source_state, "parent"), target, target_title, label, &error_str)
+            else if (self.find_lca(source, target)) |lca|
+                parser.parse(gpa, label, &error_str, try self.getStatePtr(source), target, target_title, lca, &self.data)
+            else |err|
+                err;
+
+            result catch |err| {
+                self.error_msg = if (is_initial)
+                    try describeError(gpa, err, error_str, "in the label of the initial transition to {s}", .{target_title})
+                else
+                    try describeError(gpa, err, error_str, "in the label of the transition {s} -> {s}", .{ try str(source_state, "title"), target_title });
+                return err;
+            };
         }
+    }
+
+    /// "<where>: <the parser's description>", or the error's name if the
+    /// parser gave none.
+    fn describeError(gpa: Allocator, err: anyerror, error_str: []const u8, comptime where: []const u8, args: anytype) ![]const u8 {
+        const place = try std.fmt.allocPrint(gpa, where, args);
+        if (error_str.len > 0) {
+            return std.fmt.allocPrint(gpa, "{s}: {s}", .{ place, std.mem.trimEnd(u8, error_str, "\n") });
+        }
+        return std.fmt.allocPrint(gpa, "{s}: {t}", .{ place, err });
     }
 
     /// The initial transition of a composite state becomes its init signal:

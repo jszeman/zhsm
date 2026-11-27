@@ -33,7 +33,7 @@ pub fn main(init: std.process.Init) !void {
 
     var ir = try codegen.IR.init(arena);
     ir.process(arena, drawing) catch |err| {
-        std.debug.print("{s}: IR.process failed: {t}\n", .{ name, err });
+        std.debug.print("{s}: IR.process failed: {t}\n{s}\n", .{ name, err, ir.error_msg });
         std.process.exit(1);
     };
 
