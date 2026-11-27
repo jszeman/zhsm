@@ -1,5 +1,6 @@
 import { Gui } from './modules/gui.mjs';
 import { Model } from './modules/model.js';
+import { Terminal } from './modules/terminal.mjs';
 import { state_machine } from './data.js';
 
 
@@ -31,6 +32,7 @@ class App {
 		this.main = document.querySelector('main');
 
 		this.title = document.querySelector('#title');
+		this.terminal = new Terminal(document.querySelector('#terminal'));
 		
 		this.body.addEventListener("keydown", event => {
 			if (!this.enable_keys) return;
@@ -258,6 +260,11 @@ class App {
 					case 'Tab':
 						data.preventDefault();
 						this.toggle_sidebar();
+						break;
+
+					case 'Backquote':
+						data.preventDefault();
+						this.terminal.toggle();
 						break;
 						
 					case 'KeyD':
@@ -500,30 +507,28 @@ class App {
 	async backend_open_file()
 	{
 		try {
-        const res = await fetch('/api/pick-file');
+			const res = await fetch('/api/pick-file');
 
-        if (res.status === 204) {
-          console.log('No file selected.');
-          return;
-        }
-        if (!res.ok) {
-          const msg = await res.text();
-          console.log(`Error: ${res.status} ${res.statusText}: ${msg}`);
-          alert(`Cannot open the file: ${msg || res.statusText}`);
-          return;
-        }
+			if (res.status === 204) {
+				return; // The dialog was canceled.
+			}
+			if (!res.ok) {
+				const msg = await res.text();
+				this.terminal.error(`Cannot open the file: ${msg || `${res.status} ${res.statusText}`}`);
+				return;
+			}
 
-        const encodedName = res.headers.get('x-file-name') || '';
-        const filename = decodeURIComponent(encodedName);
-        const text = await res.text(); // use res.arrayBuffer() instead for binary files
-
-		this.load_model(text)
-
-      } catch (err) {
-        console.log(`Request failed: ${err}`);
-      } finally {
-        console.log(`Done`);
-      }
+			const text = await res.text();
+			this.load_model(text);
+			const opened = JSON.parse(text);
+			if (opened.drawing_path && opened.drawing_path !== opened.path) {
+				this.terminal.info(`Opened ${opened.path}\n  drawing: ${opened.drawing_path}`);
+			} else {
+				this.terminal.info(`Opened ${opened.path}`);
+			}
+		} catch (err) {
+			this.terminal.error(`Open request failed: ${err}`);
+		}
 	}
 
 	async backend_genereate_code()
@@ -534,6 +539,7 @@ class App {
 			path: this.filepath
 		};
 
+		this.terminal.info(`Generating code for ${this.filepath}`);
 		try {
 			const res = await fetch('/api/codegen', {
 				method: 'POST',
@@ -541,16 +547,32 @@ class App {
 				body: JSON.stringify(o),
 			});
 
-			// One line per job: "OK ..." or "FAILED ...".
-			const report = await res.text();
-			console.log(`Code generation (${res.status}):\n${report}`);
-			if (!res.ok) {
-				alert(`Code generation failed:\n${report}`);
+			// A report as JSON, or plain text for a malformed request.
+			if (!(res.headers.get('content-type') || '').startsWith('application/json')) {
+				const msg = await res.text();
+				this.terminal.error(`Code generation failed: ${msg || `${res.status} ${res.statusText}`}`);
+				return false;
 			}
-			return report;
+
+			const report = await res.json();
+			if (report.error) {
+				this.terminal.error(`Code generation failed: ${report.error}`);
+			}
+			for (const job of report.jobs) {
+				if (job.ok) {
+					this.terminal.ok(`OK      ${job.title}: ${job.output}`);
+				} else {
+					this.terminal.error(`FAILED  ${job.title}: ${job.error}`);
+				}
+			}
+			if (report.ok) {
+				const n = report.jobs.length;
+				this.terminal.ok(`Code generation done, ${n} job${n === 1 ? '' : 's'}.`);
+			}
+			return report.ok;
 		} catch (err) {
-			console.log(`Code generation request failed: ${err}`);
-			alert(`Code generation request failed: ${err}`);
+			this.terminal.error(`Code generation request failed: ${err}`);
+			return false;
 		}
 	}
 
@@ -585,18 +607,17 @@ class App {
 			});
 
 			if (res.status === 204) {
-				console.log('Save canceled.');
+				this.terminal.warn('Save canceled.');
 				return false;
 			}
 			if (!res.ok) {
 				const msg = await res.text();
-				console.log(`Save failed: ${res.status} ${res.statusText}: ${msg}`);
-				alert(`Cannot save the drawing:\n${msg || res.statusText}`);
+				this.terminal.error(`Cannot save the drawing: ${msg || `${res.status} ${res.statusText}`}`);
 				return false;
 			}
 
 			const result = await res.json();
-			console.log(`Saved drawing in ${result.drawing_path}`);
+			this.terminal.ok(`Saved drawing in ${result.drawing_path}`);
 			this.filepath = result.path;
 			this.file_name = result.fname;
 			this.title.textContent = this.file_name;
@@ -604,8 +625,7 @@ class App {
 			this.model.clr_changed();
 			return true;
 		} catch (err) {
-			console.log(`Save request failed: ${err}`);
-			alert(`Save request failed: ${err}`);
+			this.terminal.error(`Save request failed: ${err}`);
 			return false;
 		}
 	}

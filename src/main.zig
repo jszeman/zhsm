@@ -121,10 +121,10 @@ fn handleConnection(io: Io, gpa: std.mem.Allocator, public_dir: ?[]const u8, str
     }
 }
 
-/// POST /api/codegen - accepts a JSON design document in the request body
-/// (e.g. `fetch('/api/codegen', { method: 'POST', body: JSON.stringify(design) })`
-/// from the frontend), generates source code from it, and returns the
-/// generated code as the response body.
+/// POST /api/codegen - runs the code generation jobs of the project of
+/// `path` with the GUI's drawing. The body is {"path": ..., "data": ...}.
+/// Responds with a CodegenReport as JSON: 200 if every job succeeded,
+/// otherwise 422.
 fn handleCodegen(io: std.Io, gpa: std.mem.Allocator, req: *std.http.Server.Request) !void {
     var arena_state = std.heap.ArenaAllocator.init(gpa);
     defer arena_state.deinit();
@@ -151,11 +151,11 @@ fn handleCodegen(io: std.Io, gpa: std.mem.Allocator, req: *std.http.Server.Reque
         try req.respond("500 Internal Server Error: codegen failed", .{ .status = .internal_server_error });
         return;
     };
-    log.info("codegen for {s}:\n{s}", .{ path.?.string, report.text });
+    log.info("codegen for {s}:\n{s}", .{ path.?.string, try report.text(arena) });
 
-    try req.respond(report.text, .{
+    try req.respond(try std.json.Stringify.valueAlloc(arena, report, .{}), .{
         .status = if (report.ok) .ok else .unprocessable_entity,
-        .extra_headers = &.{.{ .name = "content-type", .value = "text/plain; charset=utf-8" }},
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json; charset=utf-8" }},
     });
 }
 
@@ -281,35 +281,54 @@ fn drawingCss(io: Io, arena: std.mem.Allocator, public_dir: ?[]const u8) ![]cons
     };
 }
 
+/// The outcome of a code generation request, sent to the GUI as JSON.
 const CodegenReport = struct {
     ok: bool,
-    text: []const u8,
+    /// Why no job could run (e.g. invalid settings), else null.
+    @"error": ?[]const u8 = null,
+    jobs: []const Job = &.{},
+
+    const Job = struct {
+        title: []const u8,
+        ok: bool,
+        output: []const u8,
+        @"error": ?[]const u8,
+    };
+
+    /// The same as text for the server log, one line per job.
+    fn text(self: CodegenReport, arena: std.mem.Allocator) ![]const u8 {
+        if (self.@"error") |e| return e;
+        var out: std.ArrayList(u8) = .empty;
+        for (self.jobs) |j| {
+            if (j.@"error") |e| {
+                try out.print(arena, "FAILED {s}: {s}\n", .{ j.title, e });
+            } else {
+                try out.print(arena, "OK     {s}: {s}\n", .{ j.title, j.output });
+            }
+        }
+        return out.items;
+    }
 };
 
-/// Run the jobs of the project of `path` with the drawing sent by the GUI
-/// and describe the outcome, one line per job.
+/// Run the jobs of the project of `path` with the drawing sent by the GUI.
 fn runCodegen(io: std.Io, arena: std.mem.Allocator, path: []const u8, drawing: std.json.Value) !CodegenReport {
     var msg: []const u8 = "";
     const prj = project.Project.load(io, arena, path, &msg) catch |err| switch (err) {
-        error.ProjectError => return .{ .ok = false, .text = msg },
+        error.ProjectError => return .{ .ok = false, .@"error" = msg },
         else => return err,
     };
     const results = prj.generateFrom(io, arena, drawing, &msg) catch |err| switch (err) {
-        error.ProjectError => return .{ .ok = false, .text = msg },
+        error.ProjectError => return .{ .ok = false, .@"error" = msg },
         else => return err,
     };
 
-    var text: std.ArrayList(u8) = .empty;
+    const jobs = try arena.alloc(CodegenReport.Job, results.len);
     var ok = true;
-    for (results) |r| {
-        if (r.err) |e| {
-            ok = false;
-            try text.print(arena, "FAILED {s}: {s}\n", .{ r.title, e });
-        } else {
-            try text.print(arena, "OK     {s}: {s}\n", .{ r.title, r.output_path });
-        }
+    for (results, jobs) |r, *j| {
+        if (r.err != null) ok = false;
+        j.* = .{ .title = r.title, .ok = r.err == null, .output = r.output_path, .@"error" = r.err };
     }
-    return .{ .ok = ok, .text = text.items };
+    return .{ .ok = ok, .jobs = jobs };
 }
 
 /// Serve the editor's files: the embedded ones, or the files of
