@@ -258,6 +258,7 @@ class App {
 						break;
 
 					case 'KeyT':
+						this.tr_draw_data = {}; // a new transition, not a redraw
 						this.start_transition();
 						this.state = this.select_tr_start_state;
 						break;
@@ -409,12 +410,27 @@ class App {
 			case 'TR_SHIFT_CLICK':
 				{
 					const p = this.gui.get_absolute_pos(data.event);
+					// Escape puts the transition back as it was.
+					this.tr_draw_data.snapshot = this.model.transition_snapshot(data.id);
 					this.model.transition_restart_from_pos(data.id, p);
 					this.start_transition();
 					this.gui.paths[data.id].add_handle_class('transition_handle_highlight_draw');
 					this.tr_draw_data.trans_id = data.id;
 					this.state = this.transition_drawing_state;
 				}
+				break;
+
+			case 'TR_CTRL_SHIFT_CLICK':
+				// Redraw the whole transition: pick a new start on a state
+				// border, then draw it like a new one. It keeps its label.
+				data.event.stopPropagation();
+				this.dim_object();
+				this.drop_selection();
+				this.tr_draw_data.trans_id = data.id;
+				this.tr_draw_data.snapshot = this.model.transition_snapshot(data.id);
+				this.gui.paths[data.id].add_handle_class('transition_handle_highlight_draw');
+				this.start_transition();
+				this.state = this.select_tr_start_state;
 				break;
 
 			case 'CLICK':
@@ -940,6 +956,12 @@ class App {
 				switch(data.code)
 				{
 					case 'Escape':
+						if (this.tr_draw_data.snapshot)
+						{
+							// Ctrl+Shift+Click redraw canceled: nothing changed yet.
+							this.gui.paths[this.tr_draw_data.trans_id].remove_handle_class('transition_handle_highlight_draw');
+							this.tr_draw_data = {};
+						}
 						this.gui.set_cursor('auto');
 						this.state = this.idle_state;
 						break;
@@ -949,6 +971,15 @@ class App {
 			case 'STATE_BORDER_CLICK':
 				data.event.stopPropagation();
 				const pos = this.gui.get_state_rel_pos(data.event, data.id);
+				if (this.tr_draw_data.snapshot)
+				{
+					// Redrawing an existing transition from a new start.
+					if (this.model.transition_restart_from_state(this.tr_draw_data.trans_id, data.id, pos))
+					{
+						this.state = this.transition_drawing_state;
+					}
+					break;
+				}
 				const tr_id = this.model.set_transition_start(data.id, pos);
 				if (tr_id !== '')
 				{
@@ -1009,7 +1040,17 @@ class App {
 				switch(data.code)
 				{
 					case 'Escape':
-						this.model.delete_transition(this.tr_draw_data.trans_id);
+						if (this.tr_draw_data.snapshot)
+						{
+							// A redraw: put the transition back as it was.
+							this.model.transition_restore(this.tr_draw_data.trans_id, this.tr_draw_data.snapshot);
+							this.gui.paths[this.tr_draw_data.trans_id].remove_handle_class('transition_handle_highlight_draw');
+						}
+						else
+						{
+							this.model.delete_transition(this.tr_draw_data.trans_id);
+						}
+						this.tr_draw_data = {};
 						this.gui.set_cursor('auto');
 						this.state = this.idle_state;
 						break;
@@ -1041,6 +1082,7 @@ class App {
 					this.gui.set_cursor('auto');
 					this.state = this.idle_state;
 					this.gui.paths[this.tr_draw_data.trans_id].remove_handle_class('transition_handle_highlight_draw');
+					this.tr_draw_data = {};
 				}
 				break;
 		}
@@ -1331,7 +1373,11 @@ class App {
 			on_mousedown:	evt => this.dispatch('TR_M_DOWN', {event: evt, id: trans_id}),
 			on_dblclick:	evt => this.dispatch('TR_DBLCLICK', {event: evt, id: trans_id}),
 			on_click:		evt => {
-										if (evt.shiftKey)
+										if (evt.shiftKey && evt.ctrlKey)
+										{
+											this.dispatch('TR_CTRL_SHIFT_CLICK', {event: evt, id: trans_id});
+										}
+										else if (evt.shiftKey)
 										{
 											this.dispatch('TR_SHIFT_CLICK', {event: evt, id: trans_id});
 										}

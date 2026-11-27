@@ -673,6 +673,66 @@ export class Model {
 		this.changes.trans_redraw.push([trans_id, t]);
 	}
 
+	// A deep copy of a transition and its connectors, to undo a redraw that
+	// is canceled.
+	transition_snapshot(trans_id)
+	{
+		const t = this.data.transitions[trans_id];
+		return JSON.parse(JSON.stringify({
+			transition: t,
+			start: this.data.connectors[t.start],
+			end: this.data.connectors[t.end],
+		}));
+	}
+
+	// Put back a transition as transition_snapshot() saw it.
+	transition_restore(trans_id, snapshot)
+	{
+		const t = this.data.transitions[trans_id];
+		this.detach_connector_from_state(t.start);
+		this.detach_connector_from_state(t.end);
+
+		// Copy into the existing objects: the GUI and the transitions'
+		// order keep referring to them.
+		Object.assign(t, JSON.parse(JSON.stringify(snapshot.transition)));
+		Object.assign(this.data.connectors[t.start], JSON.parse(JSON.stringify(snapshot.start)));
+		Object.assign(this.data.connectors[t.end], JSON.parse(JSON.stringify(snapshot.end)));
+
+		for (const conn_id of [t.start, t.end])
+		{
+			const s = this.data.states[this.data.connectors[conn_id].parent];
+			if (s && !s.connectors.includes(conn_id)) s.connectors.push(conn_id);
+		}
+
+		this.changes.trans_redraw.push([trans_id, t]);
+	}
+
+	// Start drawing transition trans_id again from a new start point on
+	// state_id, like set_transition_start() does for a new transition.
+	// The transition keeps its id and label. Returns false (and changes
+	// nothing) if the point is not a valid start.
+	transition_restart_from_state(trans_id, state_id, rel_pos)
+	{
+		const t = this.data.transitions[trans_id];
+		const snapshot = this.transition_snapshot(trans_id);
+
+		this.detach_connector_from_state(t.start);
+		this.detach_connector_from_state(t.end);
+		t.vertices = [];
+
+		const v = this.attach_connector_to_state(t.start, state_id, rel_pos);
+		if (v.length === 0)
+		{
+			this.transition_restore(trans_id, snapshot);
+			return false;
+		}
+
+		t.vertices = [[...v], [...v], [...v]];
+		t.label_pos = [v[0] + t.label_offset[0], v[1] + t.label_offset[1]];
+		this.changes.trans_redraw.push([trans_id, t]);
+		return true;
+	}
+
 	transition_restart_from_pos(trans_id, pos)
 	{
 		const line_idx = this.transition_get_line_index(trans_id, pos);
