@@ -788,3 +788,38 @@ test "codegen: /+ extends the ancestors' handlers" {
     try expectFuncs(&.{"d"}, try field(try field(try field(try field(d, "signals"), "SIG"), "guards"), ""));
     try expectFuncs(&.{"ao"}, try field(try field(try field(try field(d, "signals"), "OTHER"), "guards"), ""));
 }
+
+test "codegen: [not g()] does not hide an inherited [g()]" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+
+    // top > P > C
+    const drawing =
+        \\{"data": {"states": {
+        \\  "__top__": {"title": "__top__", "text": [], "connectors": [], "parent": null,
+        \\              "children": ["i", "p"], "type": "top"},
+        \\  "i": {"title": "i", "text": [], "connectors": ["ci"], "parent": "__top__", "children": [],
+        \\        "type": "initial"},
+        \\  "p": {"title": "P", "connectors": ["cp"], "parent": "__top__", "children": ["c"], "type": "normal",
+        \\        "text": ["SIG [g()]/ pg()", "[h()]/ ph()"]},
+        \\  "c": {"title": "C", "connectors": [], "parent": "p", "children": [], "type": "normal",
+        \\        "text": ["SIG [not g()]/ cg()", "[not h()]/ ch()"]}
+        \\}, "connectors": {
+        \\  "ci": {"parent": "i", "dir": "out", "transition": "t"},
+        \\  "cp": {"parent": "p", "dir": "in", "transition": "t"}
+        \\}, "transitions": {"t": {"start": "ci", "end": "cp", "label": ""}}, "notes": {}}}
+    ;
+    const json = try std.json.parseFromSlice(Value, gpa, drawing, .{});
+
+    var ir: IR = try IR.init(gpa);
+    try ir.process(gpa, json.value);
+
+    const c = try ir.getState("c");
+    const sig_guards = try field(try field(try field(c, "signals"), "SIG"), "guards");
+    try expectFuncs(&.{"cg"}, try field(sig_guards, "not g()"));
+    try expectFuncs(&.{"pg"}, try field(sig_guards, "g()"));
+    const completion = try field(c, "guards");
+    try expectFuncs(&.{"ch"}, try field(completion, "not h()"));
+    try expectFuncs(&.{"ph"}, try field(completion, "h()"));
+}

@@ -82,7 +82,7 @@
     "SIG2": {
       "name": "SIG2",
       "guards": {
-        "guard2()": {
+        "not guard2()": {
           "guard_func": "guard2",
           "guard_param": "",
           "guard_neg": true,

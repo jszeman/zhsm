@@ -72,8 +72,10 @@ fn add_guard_to_signal(
     const grp = if (guard_param.slice.len > 0) "user_inc_guards" else "user_guards";
     try add_string_to_group(lists, grp, guard_name.slice);
 
+    // "[g()]" and "[not g()]" are different guards: they must neither
+    // merge here nor hide each other when parent handlers are flattened.
     const guard_key = if (guard_name.slice.len > 0)
-        try std.fmt.allocPrint(gpa, "{s}({s})", .{ guard_name.slice, guard_param.slice })
+        try std.fmt.allocPrint(gpa, "{s}{s}({s})", .{ if (guard_neg) "not " else "", guard_name.slice, guard_param.slice })
     else
         "";
 
@@ -674,6 +676,50 @@ test "parser: legacy syntax" {
         const g = signals.object.get(sig).?.object.get("guards").?.object.get("").?;
         try expectFuncs(&.{}, g.object.get("funcs").?);
     }
+}
+
+test "parser: [g()] and [not g()] are different guards" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+
+    var state = (try std.json.parseFromSlice(Value, gpa, EMPTY_STATE, .{})).value;
+    var lists = (try std.json.parseFromSlice(Value, gpa, EMPTY_LISTS, .{})).value;
+    var error_str: []const u8 = "";
+
+    const txt =
+        \\SIG [not g(x)]/ a()
+        \\SIG [g(x)]/ b()
+        \\[not h()]/ c()
+        \\[h()]/ d()
+    ;
+
+    parse(gpa, txt, &error_str, &state, "", "", "", &lists) catch |err| {
+        std.debug.print("{s}\n", .{error_str});
+        return err;
+    };
+
+    const sig_guards = state.object.get("signals").?.object.get("SIG").?.object.get("guards").?;
+    const completion = state.object.get("guards").?;
+    for ([_]struct { Value, []const u8, bool, []const u8 }{
+        .{ sig_guards, "not g(x)", true, "a" },
+        .{ sig_guards, "g(x)", false, "b" },
+        .{ completion, "not h()", true, "c" },
+        .{ completion, "h()", false, "d" },
+    }) |case| {
+        const guards, const key, const neg, const func = case;
+        try std.testing.expectEqual(2, guards.object.count());
+        const g = guards.object.get(key).?;
+        try std.testing.expectEqual(neg, g.object.get("guard_neg").?.bool);
+        try expectFuncs(&.{.{ func, "" }}, g.object.get("funcs").?);
+    }
+
+    // The guard function is listed once, without the "not".
+    var count: usize = 0;
+    for (lists.object.get("user_inc_guards").?.array.items) |name| {
+        if (std.mem.eql(u8, name.string, "g")) count += 1;
+    }
+    try std.testing.expectEqual(1, count);
 }
 
 // test "parser: 2" {
