@@ -5,8 +5,8 @@
 // update the badge while it is collapsed. The open state and the height
 // are kept in localStorage.
 
-const STORE_OPEN = 'zgui.terminal.open';
-const STORE_HEIGHT = 'zgui.terminal.height';
+const STORE_OPEN = 'zhsm.terminal.open';
+const STORE_HEIGHT = 'zhsm.terminal.height';
 const MIN_HEIGHT = 60;
 const MAX_ENTRIES = 1000;
 

@@ -8,15 +8,15 @@ const Allocator = std.mem.Allocator;
 
 pub const usage =
     \\Usage:
-    \\  zgui [serve] [--host HOST] [--port PORT] [--public DIR]
+    \\  zhsm [serve] [--host HOST] [--port PORT] [--public DIR]
     \\      Serve the state machine editor (default: 127.0.0.1:8080). The
     \\      editor is built in; --public serves it from DIR instead.
-    \\  zgui gen [--dump-ir] FILE...
+    \\  zhsm gen [--dump-ir] FILE...
     \\      Run the code generation jobs of each FILE (.h, .c or .html) as
     \\      defined in .chsm/<name>.json or .chsm/settings.json.
-    \\  zgui -c [-d] FILE...
+    \\  zhsm -c [-d] FILE...
     \\      Same as gen, compatible with chsm_backend.py (-d: dump the IR).
-    \\  zgui -h | --help
+    \\  zhsm -h | --help
     \\
 ;
 
