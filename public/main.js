@@ -1396,38 +1396,15 @@ class App {
 
 window.addEventListener('DOMContentLoaded', event => {window.app = new App(state_machine)});
 
-function backend_pagehide(data_str, changed)
-{
-	//TODO
-}
-
-function backend_pageshow()
-{
-	//TODO
-}
-
-
-addEventListener("visibilitychange", (event) => {
-	if (document.hidden)
-	{
-		backend_pagehide(window.app.model.get_data_string(), window.app.changed());
-	}
-	else
-	{
-		backend_pageshow();
-	}
-});
-
-// Let's show a confirmation dialog when the user tries to close the GUI.
-// Well, shit. This won't work if there are unsaved changes, the computer goes
-// to sleep, resumes and the user immediately closes the GUI. Since there was no
-// interaction with the browser, it will think that ther can't be changes worth
-// saving and so won't show the close confirmation dialog. There is no way to
-// force the dialog, to prevent websites abusing the function.
-window.addEventListener('beforeunload', function (e) {
-	if ((link_time > 0) && window.app.changed())
+// Ask before closing or reloading the tab while the drawing has unsaved
+// changes. The browser shows its own dialog; its text can't be changed.
+// Browsers only show it if the user has interacted with the page, so it
+// doesn't appear when the computer slept and the tab is closed right after
+// waking up without touching the page.
+window.addEventListener('beforeunload', e => {
+	if (window.app && window.app.changed())
 	{
 		e.preventDefault();
+		e.returnValue = ''; // older browsers need this instead
 	}
-	backend_closing();
 });
