@@ -141,9 +141,14 @@ export class Gui {
 		return [x, y];
 	}
 
+	// A pointer other than 'auto' marks a mode (drawing or deleting a
+	// transition, dragging): it then applies over the whole drawing, not
+	// only over empty space, so states and transitions don't show their
+	// own pointers instead.
 	set_cursor(style)
 	{
 		this.svg.style.cursor = style;
+		this.svg.classList.toggle('cursor-forced', style !== 'auto');
 	}
 
 	get_state_rel_pos(evt, state_id)

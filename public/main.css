@@ -302,6 +302,12 @@ td, th {padding-left:1em;}
     display: none;
 }
 
+/* While a mode sets the drawing's pointer (see gui.set_cursor), everything
+   in the drawing shows it. */
+svg.cursor-forced * {
+    cursor: inherit !important;
+}
+
 .terminal-action {
     cursor: pointer;
 }
