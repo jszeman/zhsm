@@ -22,6 +22,10 @@ export class Model {
 
 		this.changed = false;
 
+		// Drawings saved by older versions may list connectors on the wrong
+		// state (see repair_connectors).
+		this.repair_connectors();
+
 		this.clear_changes();
 		this.save_state(null);
 
@@ -39,6 +43,38 @@ export class Model {
 				scale: 10
 			};
 		}
+	}
+
+	// Make each state's connector list agree with the connectors' parents:
+	// a state lists exactly the existing connectors whose parent it is, once
+	// each. An older bug left a redrawn transition's end listed on its old
+	// state too, and deleting the transition then left a dangling entry that
+	// made every later drag of that state fail. Returns the number of fixes.
+	repair_connectors()
+	{
+		let fixes = 0;
+		const states = this.data.states || {};
+		const connectors = this.data.connectors || {};
+
+		for (const [state_id, s] of Object.entries(states))
+		{
+			if (!Array.isArray(s.connectors)) continue;
+			const kept = [...new Set(s.connectors)].filter(c => (c in connectors) && (connectors[c].parent === state_id));
+			fixes += s.connectors.length - kept.length;
+			s.connectors = kept;
+		}
+
+		for (const [conn_id, conn] of Object.entries(connectors))
+		{
+			const s = states[conn.parent];
+			if (s && Array.isArray(s.connectors) && !s.connectors.includes(conn_id))
+			{
+				s.connectors.push(conn_id);
+				fixes++;
+			}
+		}
+
+		return fixes;
 	}
 
 	select_state(state_id)
@@ -493,6 +529,9 @@ export class Model {
 			}
 		}
 		
+		// Off its previous state's list first: a connector belongs to one
+		// state only.
+		this.detach_connector_from_state(conn_id);
 		conn.parent = state_id;
 		s.connectors.push(conn_id);
 
@@ -752,6 +791,7 @@ export class Model {
 		t.label_pos = [v[0] + t.label_offset[0], v[1] + t.label_offset[1]];
 
 		this.changes.trans_redraw.push([trans_id, t]);
+		return true;
 	}
 
 	make_new_state(init_pos, id_prefix='state_', state_type='normal', init_size=[15, 15])
@@ -1205,7 +1245,24 @@ export class Model {
 			}
 		}
 
-		return null;
+		// Not strictly inside a segment: a click on a corner or an end, or
+		// one rounded off the line. Take the nearest segment (not a hinge)
+		// within one unit.
+		let best = null;
+		let best_d2 = 1;
+		for (let i=0; i<(tr.vertices.length-1); i++)
+		{
+			const [a, b] = [tr.vertices[i], tr.vertices[i+1]];
+			if ((a[0] === b[0]) && (a[1] === b[1])) continue;
+			const [, d2] = this.get_closest_point(a, b, point);
+			if (d2 <= best_d2)
+			{
+				best = i;
+				best_d2 = d2;
+			}
+		}
+
+		return best;
 	}
 
 	move_connector(conn_id, pos)

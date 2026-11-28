@@ -214,13 +214,52 @@ class App {
 	{
 		const start_state = this.state;
 
-		this.state(event, data);
+		try
+		{
+			this.state(event, data);
 
-		this.push_model_changes_to_gui();
+			this.push_model_changes_to_gui();
+		}
+		catch (e)
+		{
+			// Without this, the pending changes that failed would fail again
+			// on every later event and the editor would stop responding.
+			this.recover_from_error(e);
+			return;
+		}
 
 		if ((this.state === this.idle_state) && (this.state !== start_state))
 		{
 			this.save_state();
+		}
+	}
+
+	// An editor action failed: report it, drop the pending changes, end
+	// whatever was in progress and draw everything again from the model.
+	recover_from_error(e)
+	{
+		console.error(e);
+		this.terminal.error(`Editor error: ${e.message}. The drawing was redrawn; check the last change, and use Undo if it looks wrong.`);
+
+		this.model.ack_changes();
+		this.tr_draw_data = {};
+		this.drag_data = {};
+		this.resize_data = {};
+		this.gui.set_cursor('auto');
+		this.state = this.idle_state;
+
+		try
+		{
+			this.model.repair_connectors();
+			this.gui.clear();
+			this.gui.set_view(this.model.get_view());
+			this.model.states().map(s => this.render_state(s), this);
+			this.model.transitions().map(t => this.render_transiton(t), this);
+		}
+		catch (e2)
+		{
+			console.error(e2);
+			this.terminal.error(`Could not redraw the drawing: ${e2.message}`);
 		}
 	}
 
@@ -437,9 +476,16 @@ class App {
 					this.tr_draw_data.snapshot = this.model.transition_snapshot(data.id);
 					// A faded copy of the whole transition stays until the
 					// redraw is done; the transition itself is the one drawn.
+					// The copy is taken before the path changes.
 					this.gui.paths[data.id].show_ghost();
 					this.gui.paths[data.id].show_original();
-					this.model.transition_restart_from_pos(data.id, p);
+					if (!this.model.transition_restart_from_pos(data.id, p))
+					{
+						// No segment at the click: nothing to redraw.
+						this.gui.paths[data.id].remove_ghost();
+						this.tr_draw_data = {};
+						break;
+					}
 					this.start_transition();
 					this.gui.paths[data.id].add_handle_class('transition_handle_highlight_draw');
 					this.tr_draw_data.trans_id = data.id;
