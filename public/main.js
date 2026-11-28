@@ -452,6 +452,7 @@ class App {
 				this.tr_draw_data.trans_id = data.id;
 				this.tr_draw_data.snapshot = this.model.transition_snapshot(data.id);
 				this.gui.paths[data.id].add_handle_class('transition_handle_highlight_draw');
+				this.gui.paths[data.id].show_ghost();
 				this.start_transition();
 				this.state = this.select_tr_start_state;
 				break;
@@ -1074,6 +1075,7 @@ class App {
 						{
 							// Ctrl+Shift+Click redraw canceled: nothing changed yet.
 							this.gui.paths[this.tr_draw_data.trans_id].remove_handle_class('transition_handle_highlight_draw');
+							this.gui.paths[this.tr_draw_data.trans_id].remove_ghost();
 							this.tr_draw_data = {};
 						}
 						this.gui.set_cursor('auto');
@@ -1090,6 +1092,9 @@ class App {
 					// Redrawing an existing transition from a new start.
 					if (this.model.transition_restart_from_state(this.tr_draw_data.trans_id, data.id, pos))
 					{
+						// The transition is being drawn now; its faded copy
+						// stays until the new one is done.
+						this.gui.paths[this.tr_draw_data.trans_id].show_original();
 						this.state = this.transition_drawing_state;
 					}
 					break;
@@ -1159,6 +1164,7 @@ class App {
 							// A redraw: put the transition back as it was.
 							this.model.transition_restore(this.tr_draw_data.trans_id, this.tr_draw_data.snapshot);
 							this.gui.paths[this.tr_draw_data.trans_id].remove_handle_class('transition_handle_highlight_draw');
+							this.gui.paths[this.tr_draw_data.trans_id].remove_ghost();
 						}
 						else
 						{
@@ -1196,6 +1202,7 @@ class App {
 					this.gui.set_cursor('auto');
 					this.state = this.idle_state;
 					this.gui.paths[this.tr_draw_data.trans_id].remove_handle_class('transition_handle_highlight_draw');
+					this.gui.paths[this.tr_draw_data.trans_id].remove_ghost();
 					this.tr_draw_data = {};
 				}
 				break;

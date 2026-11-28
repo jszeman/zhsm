@@ -223,6 +223,7 @@ export class Gui {
 	{
 		if (id in this.paths)
 		{
+			this.paths[id].remove_ghost();
 			this.drawing.removeChild(this.paths[id].obj);
 			delete this.paths[id];
 		}
@@ -331,6 +332,28 @@ export class Gui {
 				p.classList.remove('transition_line_error');
 				a.classList.remove('transition_arrow_error');
 				l.classList.remove('transition_label_error');
+			},
+			// A Ctrl+Shift+Click redraw: a faded, inert copy of the
+			// transition as it is now stays in place until the new one is
+			// done. The transition itself is hidden until the new start is
+			// picked, then it is the one being drawn.
+			show_ghost()
+			{
+				this.remove_ghost();
+				this.ghost = g.cloneNode(true); // no event listeners
+				this.ghost.classList.add('transition_ghost');
+				g.before(this.ghost);
+				g.classList.add('transition_hidden');
+			},
+			show_original()
+			{
+				g.classList.remove('transition_hidden');
+			},
+			remove_ghost()
+			{
+				if (this.ghost) this.ghost.remove();
+				this.ghost = null;
+				this.show_original();
 			},
 			add_handle_class: function(cl)
 			{

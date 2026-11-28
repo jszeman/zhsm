@@ -267,6 +267,22 @@ td, th {padding-left:1em;}
     font-weight: bold;
 }
 
+/* A Ctrl+Shift+Click redraw: the old transition stays as a faded copy until
+   the new one is done. Editor only, like the error marks above. */
+.transition_ghost {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+/* No highlight halo on it: that would hide the fading. */
+.transition_ghost .transition_handle {
+    stroke: none;
+}
+
+.transition_hidden {
+    display: none;
+}
+
 .terminal-action {
     cursor: pointer;
 }
