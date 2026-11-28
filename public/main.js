@@ -435,6 +435,10 @@ class App {
 					const p = this.gui.get_absolute_pos(data.event);
 					// Escape puts the transition back as it was.
 					this.tr_draw_data.snapshot = this.model.transition_snapshot(data.id);
+					// A faded copy of the whole transition stays until the
+					// redraw is done; the transition itself is the one drawn.
+					this.gui.paths[data.id].show_ghost();
+					this.gui.paths[data.id].show_original();
 					this.model.transition_restart_from_pos(data.id, p);
 					this.start_transition();
 					this.gui.paths[data.id].add_handle_class('transition_handle_highlight_draw');
