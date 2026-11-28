@@ -3,6 +3,10 @@ import { Model } from './modules/model.js';
 import { Terminal } from './modules/terminal.mjs';
 import { state_machine } from './data.js';
 
+// One indentation step in the sidebar's Text area.
+const INDENT = '    ';
+const INDENT_PREFIX = /^ {1,4}/;
+
 
 class App {
 	constructor(model)
@@ -47,7 +51,7 @@ class App {
 		this.title_input = document.querySelector('#obj-label');
 		this.title_input.addEventListener('focus', e => this.dispatch('LABEL_FOCUS', e));
 		this.title_input.addEventListener('blur', e => this.dispatch('LABEL_BLUR', e));
-		// Enter applies the title or label, like the Apply button.
+		// Enter (or Ctrl+Enter) applies the title or label, like the Apply button.
 		this.title_input.addEventListener('keydown', e => {
 			if ((e.key === 'Enter') && !e.isComposing)
 			{
@@ -60,6 +64,7 @@ class App {
 		this.text_area = document.querySelector('#obj-text');
 		this.text_area.addEventListener('focus', e => this.dispatch('TEXT_FOCUS', e));
 		this.text_area.addEventListener('blur', e => this.dispatch('TEXT_BLUR', e));
+		this.text_area.addEventListener('keydown', e => this.text_area_keydown(e));
 
 		this.sidebar = document.querySelector('#sidebar');
 
@@ -704,6 +709,89 @@ class App {
 		const obj = kind === 'state' ? this.gui.states[id] : this.gui.paths[id];
 		if (obj) obj.clear_error();
 		this.error_location = null;
+	}
+
+	// Editing keys of the sidebar's Text area:
+	//   Tab        insert 4 spaces; with several lines selected, indent them
+	//   Shift+Tab  remove up to 4 leading spaces from the current line(s)
+	//   Enter      start the new line with the current line's indentation
+	//   Ctrl+Enter apply the text
+	text_area_keydown(e)
+	{
+		if (e.isComposing) return;
+
+		// Ctrl+Enter applies the text, like the Apply button.
+		if ((e.key === 'Enter') && e.ctrlKey && !e.altKey && !e.metaKey)
+		{
+			e.preventDefault();
+			e.stopPropagation();
+			this.dispatch('APPLY_TEXT', e);
+			return;
+		}
+
+		if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+		const ta = this.text_area;
+		const v = ta.value;
+		const [start, end] = [ta.selectionStart, ta.selectionEnd];
+		const line_start = v.lastIndexOf('\n', start - 1) + 1;
+
+		if (e.key === 'Tab')
+		{
+			e.preventDefault(); // not to the next control
+			e.stopPropagation(); // not the sidebar toggle
+
+			const multi_line = v.slice(start, end).includes('\n');
+			if (!e.shiftKey && !multi_line)
+			{
+				this.text_area_replace(start, end, INDENT);
+				return;
+			}
+
+			// The whole lines touched by the selection. A selection ending
+			// right after a newline does not include the next line.
+			const last = ((end > start) && (v[end - 1] === '\n')) ? end - 1 : end;
+			let line_end = v.indexOf('\n', last);
+			if (line_end < 0) line_end = v.length;
+
+			const lines = v.slice(line_start, line_end).split('\n');
+			const changed = e.shiftKey
+				? lines.map(l => l.replace(INDENT_PREFIX, ''))
+				: lines.map(l => (l.length > 0) ? INDENT + l : l);
+
+			this.text_area_replace(line_start, line_end, changed.join('\n'));
+
+			// Keep the selection on the same text.
+			const first_delta = changed[0].length - lines[0].length;
+			const total_delta = changed.join('\n').length - (line_end - line_start);
+			const new_start = Math.max(line_start, start + first_delta);
+			const new_end = (end > start) ? Math.max(new_start, end + total_delta) : new_start;
+			ta.setSelectionRange(new_start, new_end);
+		}
+		else if ((e.key === 'Enter') && !e.shiftKey)
+		{
+			const indent = v.slice(line_start, start).match(/^ */)[0];
+			if (indent.length === 0) return; // the default newline
+
+			e.preventDefault();
+			e.stopPropagation();
+			this.text_area_replace(start, end, '\n' + indent);
+		}
+	}
+
+	// Replace v[start, end) of the Text area with `text`, keeping the
+	// browser's undo (Ctrl+Z) working where it supports it.
+	text_area_replace(start, end, text)
+	{
+		const ta = this.text_area;
+		ta.setSelectionRange(start, end);
+		const done = (text.length > 0)
+			? document.execCommand('insertText', false, text)
+			: ((start === end) || document.execCommand('delete'));
+		if (!done)
+		{
+			ta.setRangeText(text, start, end, 'end');
+		}
 	}
 
 	clear_sidebar()
