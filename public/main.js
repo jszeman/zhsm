@@ -47,6 +47,15 @@ class App {
 		this.title_input = document.querySelector('#obj-label');
 		this.title_input.addEventListener('focus', e => this.dispatch('LABEL_FOCUS', e));
 		this.title_input.addEventListener('blur', e => this.dispatch('LABEL_BLUR', e));
+		// Enter applies the title or label, like the Apply button.
+		this.title_input.addEventListener('keydown', e => {
+			if ((e.key === 'Enter') && !e.isComposing)
+			{
+				e.preventDefault();
+				e.stopPropagation();
+				this.dispatch('APPLY_TITLE', e);
+			}
+		});
 
 		this.text_area = document.querySelector('#obj-text');
 		this.text_area.addEventListener('focus', e => this.dispatch('TEXT_FOCUS', e));
