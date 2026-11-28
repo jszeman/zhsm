@@ -320,6 +320,18 @@ export class Gui {
 				const bbox = l.getBBox();
 				return [bbox.width, bbox.height];
 			},
+			// The label's bounding box relative to its position (the text's
+			// x and y), in drawing units.
+			get_label_box()
+			{
+				const bbox = l.getBBox();
+				return {
+					dx: bbox.x - parseFloat(l.getAttribute('x')),
+					dy: bbox.y - parseFloat(l.getAttribute('y')),
+					w: bbox.width,
+					h: bbox.height,
+				};
+			},
 			// Mark the transition as the location of an error.
 			mark_error()
 			{

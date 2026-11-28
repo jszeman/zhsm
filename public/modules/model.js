@@ -1451,6 +1451,43 @@ export class Model {
 		this.changes.trans_set_label_pos.push([tr_id, tr.label_pos]);
 	}
 
+	// Redraw a straight transition as its two ends and one vertex in the
+	// middle (a hinge, so a pair, see pad_transition_path), with its label
+	// centered at the middle along the line, beside it at the usual
+	// distance. `label_box` is the label's bounding box relative to its
+	// position: {dx, dy, w, h}. Returns false, changing nothing, for a
+	// transition that is not straight.
+	normalize_transition(tr_id, label_box)
+	{
+		const t = this.data.transitions[tr_id];
+		const v = t.vertices;
+		const s = v[0];
+		const e = v[v.length - 1];
+
+		const vertical = v.every(p => p[0] === s[0]) && (s[1] !== e[1]);
+		const horizontal = v.every(p => p[1] === s[1]) && (s[0] !== e[0]);
+		if (!vertical && !horizontal) return false;
+
+		const m = [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2];
+		t.vertices = [[...s], [...m], [...m], [...e]];
+
+		// Along the line the label's box is centered on the middle; across
+		// it the label keeps the default offset, as transition_label_drag
+		// places it. That one re-snaps the label whenever the path changes
+		// and keeps the position along the line, so the centering stays.
+		const [ox, oy] = this.options.label_offset;
+		const {dx, dy, w, h} = label_box;
+		t.label_pos = vertical
+			? [m[0] + ox, m[1] - dy - h / 2]
+			: [m[0] - dx - w / 2, m[1] + oy];
+		t.label_anchor = 0;
+		t.label_offset = [t.label_pos[0] - s[0], t.label_pos[1] - s[1]];
+
+		this.changes.trans_set_label_pos.push([tr_id, t.label_pos]);
+		this.changes.trans_redraw.push([tr_id, t]);
+		return true;
+	}
+
 	simplify_tr_path(tr_id)
 	{
 		const t = this.data.transitions[tr_id];

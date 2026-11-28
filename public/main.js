@@ -447,6 +447,20 @@ class App {
 				}
 				break;
 
+			case 'TR_ALT_CLICK':
+				// Normalize a straight transition: one vertex in the middle,
+				// the label centered there.
+				data.event.stopPropagation();
+				if (this.model.normalize_transition(data.id, this.gui.paths[data.id].get_label_box()))
+				{
+					this.save_state();
+				}
+				else
+				{
+					this.terminal.warn('Only a straight transition can be normalized.');
+				}
+				break;
+
 			case 'TR_CTRL_SHIFT_CLICK':
 				// Redraw the whole transition: pick a new start on a state
 				// border, then draw it like a new one. It keeps its label.
@@ -1498,7 +1512,11 @@ class App {
 			on_mousedown:	evt => this.dispatch('TR_M_DOWN', {event: evt, id: trans_id}),
 			on_dblclick:	evt => this.dispatch('TR_DBLCLICK', {event: evt, id: trans_id}),
 			on_click:		evt => {
-										if (evt.shiftKey && evt.ctrlKey)
+										if (evt.altKey && !evt.shiftKey && !evt.ctrlKey)
+										{
+											this.dispatch('TR_ALT_CLICK', {event: evt, id: trans_id});
+										}
+										else if (evt.shiftKey && evt.ctrlKey)
 										{
 											this.dispatch('TR_CTRL_SHIFT_CLICK', {event: evt, id: trans_id});
 										}
