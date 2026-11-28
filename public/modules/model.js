@@ -1299,13 +1299,16 @@ export class Model {
 	// vertices. That keeps the path orthogonal only if each neighbouring
 	// segment is perpendicular to it, or has zero length (a "hinge" that
 	// grows into the connecting piece). A neighbour on the same axis gets a
-	// hinge inserted here, before the drag. Returns the dragged segment's
-	// index after the insertion.
-	transition_prepare_drag(tr_id, line_idx)
+	// hinge inserted here, before the drag. Returns the index of the
+	// segment at `point` to drag, or null if there is none.
+	transition_prepare_drag(tr_id, point)
 	{
+		const v = this.get_transition(tr_id).vertices;
+		this.pad_transition_path(v); // the ends need neighbours of their own
+
+		let line_idx = this.transition_get_line_index(tr_id, point);
 		if (line_idx == null) return null;
 
-		const v = this.get_transition(tr_id).vertices;
 		const same_axis = (p, a, b) =>
 			!(p[0] === a[0] && p[1] === a[1]) && // p-a is not already a hinge
 			(((p[0] === a[0]) && (a[0] === b[0])) || ((p[1] === a[1]) && (a[1] === b[1])));
@@ -1452,13 +1455,16 @@ export class Model {
 	{
 		const t = this.data.transitions[tr_id];
 
-		if (t.vertices.length < 6) return;
+		const v = t.vertices;
+
+		// Already minimal: a straight line made of its ends and one hinge.
+		if (v.length < 4) return;
+		if ((v.length === 4) && (v[1][0] === v[2][0]) && (v[1][1] === v[2][1])) return;
 
 		// Drop the vertices that lie on a straight line between the last
 		// kept vertex and the next one. Comparing with the last *kept*
 		// vertex matters at a corner with a hinge (a duplicated vertex):
 		// only one copy may go, or the corner is cut diagonally.
-		const v = t.vertices;
 		const kept = [v[0]];
 		for (let i = 1; i < v.length - 1; i++)
 		{
@@ -1470,6 +1476,30 @@ export class Model {
 			if (!straight) kept.push(v[i]);
 		}
 		kept.push(v[v.length - 1]);
+
+		// The segment at a connector must leave the state's side straight:
+		// vertical at the top or bottom, horizontal at the left or right.
+		// Dropping a zero-length first (or last) segment can leave a
+		// segment running along the side instead, so keep that hinge.
+		for (const at_start of [true, false])
+		{
+			const side = this.data.connectors[at_start ? t.start : t.end].side;
+			if ((side !== 'top') && (side !== 'bottom') && (side !== 'left') && (side !== 'right')) continue;
+
+			const c = ((side === 'top') || (side === 'bottom')) ? 0 : 1; // the coordinate the segment keeps
+			const e = at_start ? 0 : kept.length - 1;
+			const nb = at_start ? 1 : kept.length - 2;
+			if (kept[e][c] !== kept[nb][c])
+			{
+				kept.splice(at_start ? 1 : kept.length - 1, 0, [...kept[e]]);
+			}
+		}
+
+		// A straight line shrinks to its two ends, an L to three vertices.
+		// The start and the end each need a neighbour of their own that
+		// moves with them, or moving one end drags the other off its
+		// state: add a hinge, as a newly drawn straight transition has.
+		this.pad_transition_path(kept);
 		t.vertices = kept;
 
 		this.changes.trans_redraw.push([tr_id, t]);
@@ -1512,12 +1542,16 @@ export class Model {
 
 		switch (conn.side) {
 			case 'top':
-			case 'bottom':
 				return [x + 1, x + w - 1, y, y];
 
+			case 'bottom':
+				return [x + 1, x + w - 1, y + h, y + h];
+
 			case 'left':
-			case 'right':
 				return [x, x, y + 1, y + h - 1];
+
+			case 'right':
+				return [x + w, x + w, y + 1, y + h - 1];
 
 			case 'all':
 				return [x, x, y, y];
@@ -1530,83 +1564,94 @@ export class Model {
 		const [sx, sy] = this.get_connector_pos(tr.start);
 		const [ex, ey] = this.get_connector_pos(tr.end);
 
-		const [x0, y0] = tr.vertices[0];
-		const [x1, y1] = tr.vertices[1];
-		const [xe, ye] = tr.vertices[tr.vertices.length - 1];
+		const v = tr.vertices;
 
 		// Check if the start connector has moved
+		const [x0, y0] = v[0];
 		if ((sx !== x0) || (sy !== y0))
 		{
-			tr.vertices[0] = [sx, sy];
-
-			/*if (['left', 'right'].includes(this.data.connectors[tr.start].side))
-			{
-				tr.vertices[1][1] = sy;
-			}
-			else
-			{
-				tr.vertices[1][0] = sx;
-			}*/
-
-			switch (this.data.connectors[tr.start].side)
-			{
-				case 'left':
-				case 'right':
-					tr.vertices[1][1] = sy;
-					break;
-					
-				case 'top':
-				case 'bottom':
-					tr.vertices[1][0] = sx;
-					break;
-				
-				case 'all':
-				{
-					// An initial state can be left in any direction. Move
-					// the second vertex along the second segment, so both
-					// the first and the second segment stay straight.
-					// (Moving it onto the state collapses the first segment
-					// and leaves the second one diagonal.)
-					const v2 = tr.vertices[2];
-					if (v2 && (y1 === v2[1]) && (x1 !== v2[0]))
-					{
-						tr.vertices[1][0] = sx; // second segment horizontal
-					}
-					else if (v2 && (x1 === v2[0]) && (y1 !== v2[1]))
-					{
-						tr.vertices[1][1] = sy; // second segment vertical
-					}
-					else if (x0 === x1)
-					{
-						tr.vertices[1][0] = sx; // keep a vertical first segment
-					}
-					else
-					{
-						tr.vertices[1][1] = sy;
-					}
-					break;
-				}
-			}
+			this.move_path_end(v, true, [sx, sy], this.connector_axis(tr.start, v));
 		}
 
 		// Check if the end connector has moved
+		const [xe, ye] = v[v.length - 1];
 		if ((ex !== xe) || (ey !== ye))
 		{
-			tr.vertices[tr.vertices.length-1] = [ex, ey];
-
-			const v_1 = tr.vertices[tr.vertices.length-2];
-
-			if (['left', 'right'].includes(this.data.connectors[tr.end].side))
-			{
-				v_1[1] = ey;
-			}
-			else
-			{
-				v_1[0] = ex;
-			}
+			this.move_path_end(v, false, [ex, ey], this.connector_axis(tr.end, v));
 		}
 
 		this.update_transition_label_pos(tr_id);
 		this.changes.trans_redraw.push([tr_id, tr]);
+	}
+
+	// The direction of the segment attached to a connector: 'v' (vertical)
+	// or 'h' (horizontal). A connector on a state's side fixes it; an
+	// initial state ('all') can be left either way, so it is read from the
+	// path.
+	connector_axis(conn_id, v)
+	{
+		switch (this.data.connectors[conn_id].side)
+		{
+			case 'top':
+			case 'bottom':
+				return 'v';
+			case 'left':
+			case 'right':
+				return 'h';
+		}
+
+		this.pad_transition_path(v);
+		const [[x0, y0], [x1, y1], [x2, y2]] = v;
+		if ((x0 === x1) && (y0 !== y1)) return 'v';
+		if ((y0 === y1) && (x0 !== x1)) return 'h';
+		// The first segment is a hinge: make it perpendicular to the next.
+		return (y1 === y2) ? 'v' : 'h';
+	}
+
+	// Make a path at least 4 vertices long: its start and end each need a
+	// neighbour of their own, which moves with them (see move_path_end).
+	// The added vertices are hinges (zero-length segments).
+	pad_transition_path(v)
+	{
+		if (v.length === 2)
+		{
+			const [[x1, y1], [x2, y2]] = v;
+			const m = [Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2)];
+			v.splice(1, 0, [...m], [...m]);
+		}
+		else if (v.length === 3)
+		{
+			v.splice(1, 0, [...v[1]]);
+		}
+	}
+
+	// Move the start (at_start) or the end of path `v` to `p`. The segment
+	// attached to it stays straight along `axis` ('v' or 'h') by moving
+	// its neighbour too. If the neighbour's other segment runs in the
+	// same direction it would tilt, so a hinge is inserted that turns
+	// into the connecting piece.
+	move_path_end(v, at_start, p, axis)
+	{
+		this.pad_transition_path(v);
+
+		const c = (axis === 'v') ? 0 : 1; // the neighbour's coordinate that follows p
+		const nb = at_start ? 1 : v.length - 2;
+		const far = at_start ? 2 : v.length - 3;
+		const is_hinge = (v[nb][0] === v[far][0]) && (v[nb][1] === v[far][1]);
+
+		if (!is_hinge && (v[nb][c] === v[far][c]) && (v[nb][c] !== p[c]))
+		{
+			if (at_start)
+			{
+				v.splice(1, 0, [...v[1]]);
+			}
+			else
+			{
+				v.splice(v.length - 1, 0, [...v[v.length - 2]]);
+			}
+		}
+
+		v[at_start ? 1 : v.length - 2][c] = p[c];
+		v[at_start ? 0 : v.length - 1] = [...p];
 	}
 }
