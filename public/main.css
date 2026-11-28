@@ -83,18 +83,37 @@ svg {
     resize: vertical;
 }
 
-.button {
-    background-color: steelblue;
-    color: white;
+/* Open, Code gen and Save in one row, as icons. */
+.toolbar {
+    display: flex;
+    gap: 0.4em;
     margin-bottom: 0.5em;
-    padding: 0.3em;
-    border-radius: 0.2em;
-    width: 7em;
 }
 
-.button:hover {
+.icon-button {
+    background-color: steelblue;
+    color: white;
+    border-radius: 0.2em;
+    width: 2.2em;
+    height: 2.2em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.icon-button:hover {
     background-color: rgb(44, 118, 179);
     cursor: default;
+}
+
+.icon-button svg {
+    width: 1.3em;
+    height: 1.3em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .row {

@@ -11,9 +11,17 @@
 		<nav id='sidebar'>
 			<ul class='props'>
 				<li><h4 contenteditable="true" id='title'>CHSM</h4></li>
-				<li><div id='btn-open' class='button' alt='Open a .h file.'>Open</div></li>
-				<li><div id='btn-codegen' class='button' alt='Generate code files.'>Code gen</div></li>
-				<li><div id='btn-save' class='button' alt='Save the state machine in html format.'>Save</div></li>
+				<li class='toolbar'>
+					<div id='btn-open' class='icon-button' role='button' title='Open: open a .h file' aria-label='Open'>
+						<svg viewBox='0 0 24 24'><path d='M3 18V6a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v2'/><path d='M3 18l3-8h15l-3 8z'/></svg>
+					</div>
+					<div id='btn-codegen' class='icon-button' role='button' title='Code gen: save the drawing and generate the code files' aria-label='Code gen'>
+						<svg viewBox='0 0 24 24'><path d='M8 7l-5 5 5 5'/><path d='M16 7l5 5-5 5'/><path d='M14 4l-4 16'/></svg>
+					</div>
+					<div id='btn-save' class='icon-button' role='button' title='Save: save the state machine in html format' aria-label='Save'>
+						<svg viewBox='0 0 24 24'><path d='M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/><path d='M7 3v5h8V3'/><path d='M7 21v-7h10v7'/></svg>
+					</div>
+				</li>
 				<li>&nbsp</li>
 
 				<li class='row'>

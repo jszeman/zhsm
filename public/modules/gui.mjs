@@ -3,7 +3,9 @@ export class Gui {
 	constructor(view)
 	{
 		this.drawing = document.querySelector('#drawing');
-		this.svg = document.querySelector('svg');
+		// The drawing's own <svg>, not just the first one on the page: the
+		// sidebar's icon buttons are <svg>s too.
+		this.svg = this.drawing.ownerSVGElement;
 		this.paths = {};
 		this.states = {};
 		this.options = {
