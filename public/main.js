@@ -50,7 +50,7 @@ class App {
 
 		this.title_input = document.querySelector('#obj-label');
 		this.title_input.addEventListener('focus', e => this.dispatch('LABEL_FOCUS', e));
-		this.title_input.addEventListener('blur', e => this.dispatch('LABEL_BLUR', e));
+		this.title_input.addEventListener('blur', e => this.field_blur('LABEL_BLUR', e));
 		// Enter (or Ctrl+Enter) applies the title or label, like the Apply button.
 		this.title_input.addEventListener('keydown', e => {
 			if ((e.key === 'Enter') && !e.isComposing)
@@ -63,8 +63,17 @@ class App {
 
 		this.text_area = document.querySelector('#obj-text');
 		this.text_area.addEventListener('focus', e => this.dispatch('TEXT_FOCUS', e));
-		this.text_area.addEventListener('blur', e => this.dispatch('TEXT_BLUR', e));
+		this.text_area.addEventListener('blur', e => this.field_blur('TEXT_BLUR', e));
 		this.text_area.addEventListener('keydown', e => this.text_area_keydown(e));
+
+		// Clicking the drawing ends editing in the sidebar. The drawing's own
+		// mousedown handlers call preventDefault, which keeps the focus where
+		// it is, so without this the keys would still go to the field (e.g.
+		// after applying with Enter or Ctrl+Enter).
+		this.main.addEventListener('mousedown', () => {
+			const active = document.activeElement;
+			if ((active === this.title_input) || (active === this.text_area)) active.blur();
+		}, true);
 
 		this.sidebar = document.querySelector('#sidebar');
 
@@ -716,6 +725,14 @@ class App {
 	//   Shift+Tab  remove up to 4 leading spaces from the current line(s)
 	//   Enter      start the new line with the current line's indentation
 	//   Ctrl+Enter apply the text
+	// A sidebar field lost the focus: the drawing's keys work again, whatever
+	// state the editor is in (only the idle state handles the BLUR events).
+	field_blur(event, e)
+	{
+		this.enable_keys = true;
+		this.dispatch(event, e);
+	}
+
 	text_area_keydown(e)
 	{
 		if (e.isComposing) return;
