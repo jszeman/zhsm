@@ -10,6 +10,13 @@ const STORE_HEIGHT = 'zgui.terminal.height';
 const MIN_HEIGHT = 60;
 const MAX_ENTRIES = 1000;
 
+// The time of day as 24-hour HH:MM:SS, whatever the browser's locale.
+function clock(date)
+{
+	const pad = n => String(n).padStart(2, '0');
+	return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 export class Terminal
 {
 	constructor(root)
@@ -59,7 +66,7 @@ export class Terminal
 
 		const time = document.createElement('span');
 		time.className = 'terminal-time';
-		time.textContent = new Date().toLocaleTimeString();
+		time.textContent = clock(new Date());
 
 		const msg = document.createElement('span');
 		msg.className = 'terminal-text';
