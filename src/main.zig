@@ -60,7 +60,18 @@ fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !void {
         log.err("invalid host address \"{s}\": {t}", .{ options.host, err });
         return err;
     };
-    var server = try addr.listen(io, .{ .reuse_address = true });
+    // Two editors on one port would share its connections at random, so a
+    // page could save through either of them. On Windows, std (Zig 0.16)
+    // binds listening sockets in a shared mode, so listen() succeeds even
+    // when the port is taken; check the port with Winsock first.
+    if (builtin.os.tag == .windows and windowsPortTaken(addr)) portInUse(options);
+
+    // On POSIX, SO_REUSEADDR only lets a restart bind while old connections
+    // linger in TIME_WAIT; it doesn't let two servers share the port.
+    var server = addr.listen(io, .{ .reuse_address = builtin.os.tag != .windows }) catch |err| switch (err) {
+        error.AddressInUse => portInUse(options),
+        else => return err,
+    };
     defer server.deinit(io);
 
     log.info("Serving {s} on http://{s}:{d}", .{ options.public_dir orelse "the built-in editor", options.host, options.port });
@@ -77,6 +88,54 @@ fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !void {
         };
         group.async(io, handleConnection, .{ io, gpa, options.public_dir, stream });
     }
+}
+
+/// Whether something on this computer already has the port of `addr`: an
+/// exclusive bind (SO_EXCLUSIVEADDRUSE) fails then, even against a socket
+/// bound in std's shared mode. The probe socket is closed right away.
+fn windowsPortTaken(addr: Io.net.IpAddress) bool {
+    const ws = struct {
+        const SOCKET = usize;
+        const INVALID_SOCKET: SOCKET = ~@as(SOCKET, 0);
+        const AF_INET = 2;
+        const SOCK_STREAM = 1;
+        const IPPROTO_TCP = 6;
+        const SOL_SOCKET = 0xffff;
+        const SO_EXCLUSIVEADDRUSE: i32 = ~@as(i32, 4);
+        const WSAEADDRINUSE = 10048;
+        const sockaddr_in = extern struct {
+            family: u16 = AF_INET,
+            port: u16, // big-endian
+            addr: [4]u8,
+            zero: [8]u8 = @splat(0),
+        };
+        extern "ws2_32" fn WSAStartup(version: u16, data: *[512]u8) callconv(.winapi) i32;
+        extern "ws2_32" fn socket(af: i32, kind: i32, protocol: i32) callconv(.winapi) SOCKET;
+        extern "ws2_32" fn setsockopt(s: SOCKET, level: i32, name: i32, value: *const anyopaque, len: i32) callconv(.winapi) i32;
+        extern "ws2_32" fn bind(s: SOCKET, name: *const sockaddr_in, len: i32) callconv(.winapi) i32;
+        extern "ws2_32" fn closesocket(s: SOCKET) callconv(.winapi) i32;
+        extern "ws2_32" fn WSAGetLastError() callconv(.winapi) i32;
+    };
+    if (addr != .ip4) return false;
+    var data: [512]u8 align(8) = undefined;
+    if (ws.WSAStartup(0x0202, &data) != 0) return false;
+    const s = ws.socket(ws.AF_INET, ws.SOCK_STREAM, ws.IPPROTO_TCP);
+    if (s == ws.INVALID_SOCKET) return false;
+    defer _ = ws.closesocket(s);
+    const one: i32 = 1;
+    if (ws.setsockopt(s, ws.SOL_SOCKET, ws.SO_EXCLUSIVEADDRUSE, &one, @sizeOf(i32)) != 0) return false;
+    const sa: ws.sockaddr_in = .{
+        .port = std.mem.nativeToBig(u16, addr.ip4.port),
+        .addr = addr.ip4.bytes,
+    };
+    if (ws.bind(s, &sa, @sizeOf(ws.sockaddr_in)) == 0) return false;
+    return ws.WSAGetLastError() == ws.WSAEADDRINUSE;
+}
+
+fn portInUse(options: cli.Serve) noreturn {
+    log.err("port {d} is already in use; zhsm may be running already (open http://{s}:{d}), " ++
+        "or start this one with --port", .{ options.port, options.host, options.port });
+    std.process.exit(1);
 }
 
 fn handleConnection(io: Io, gpa: std.mem.Allocator, public_dir: ?[]const u8, stream_in: Io.net.Stream) void {

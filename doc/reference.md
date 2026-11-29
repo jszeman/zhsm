@@ -131,7 +131,7 @@ zhsm
 zhsm serve [--host HOST] [--port PORT] [--public DIR]
 ```
 
-Starts the editor; `zhsm` alone is the same as `zhsm serve`. The options only work after `serve`. The editor listens on 127.0.0.1:8080 unless `--host` and `--port` say otherwise. `--public DIR` serves the editor's files from `DIR` instead of the built-in copy, which is useful when working on the editor itself.
+Starts the editor; `zhsm` alone is the same as `zhsm serve`. The options only work after `serve`. The editor listens on 127.0.0.1:8080 unless `--host` and `--port` say otherwise. `--public DIR` serves the editor's files from `DIR` instead of the built-in copy, which is useful when working on the editor itself. If the port is already in use, for example by another zhsm, it says so and exits; use `--port` to run a second editor.
 
 ```
 zhsm gen [--dump-ir] FILE...
