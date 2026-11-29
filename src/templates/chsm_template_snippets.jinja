@@ -89,7 +89,7 @@ switch(event)
         return;
                 {% endif %}
             {% else %}                                              {# If this is a real guard. #}
-        if ({{guard.guard_func}}({% if guard.guard_param %}, {{guard.guard_param}}{% endif %})) {# Generate an if statement for the guard function. #}
+        if ({% if guard.guard_neg %}!{% endif %}{{guard.guard_func}}({% if guard.guard_param %}, {{guard.guard_param}}{% endif %})) {# Generate an if statement for the guard function. #}
         {
                                                                     {# This part is the same as before. #}
                 {% for func, param in guard.funcs %}
@@ -138,7 +138,7 @@ function {{ state.title }}()                                            {# Creat
             return;
                     {% endif %}
                 {% else %}                                              {# If this is a real guard. #}
-            if ({{guard.guard_func}}({% if guard.guard_param %}, {{guard.guard_param}}{% endif %})) {# Generate an if statement for the guard function. #}
+            if ({% if guard.guard_neg %}!{% endif %}{{guard.guard_func}}({% if guard.guard_param %}, {{guard.guard_param}}{% endif %})) {# Generate an if statement for the guard function. #}
             {
                                                                         {# This part is the same as before. #}
                     {% for func, param in guard.funcs %}
@@ -166,7 +166,7 @@ function {{ state.title }}()                                            {# Creat
     {% for guard_id, guard in state.guards.items() %}                   {# Loop through all the complation guards and generate the if statements as before. #}
         {% if  guard.guard_func %}
 
-    if ({{guard.guard_func}}({% if guard.guard_param %}, {{guard.guard_param}}{% endif %}))
+    if ({% if guard.guard_neg %}!{% endif %}{{guard.guard_func}}({% if guard.guard_param %}, {{guard.guard_param}}{% endif %}))
     {
         {% for func, param in guard.funcs %}
         {{func}}({% if param %}, {{param}}{% endif %});

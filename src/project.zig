@@ -803,6 +803,57 @@ test "Project: syntax errors in the drawing say where" {
     try testing.expect(location.?.row != null);
 }
 
+test "Project: built-in C templates negate [not g()] guards" {
+    var t = try TestProject.init();
+    defer t.deinit();
+    const gpa = t.arena.allocator();
+
+    try t.write("x.h", "");
+    try t.write(".chsm/settings.json",
+        \\{"x.h": {"drawing": "x.html", "jobs": [
+        \\  {"output": "c.c", "template": "chsm_c_template.jinja", "template_params": {"func_args": "self, e"}},
+        \\  {"output": "swc.c", "template": "chsm_c_swc_template.jinja", "template_params": {"func_args": "self, e"}},
+        \\  {"output": "h.h", "template": "chsm_h_template.jinja", "template_params": {"guard_return_type": "bool"}},
+        \\  {"output": "swc.h", "template": "chsm_h_swc_template.jinja", "template_params": {"guard_return_type": "bool"}}
+        \\]}}
+    );
+    var msg: []const u8 = "";
+    const prj = try Project.load(testing.io, gpa, try t.path("x.h"), &msg);
+
+    const drawing =
+        \\{"states": {
+        \\  "__top__": {"title": "__top__", "text": [], "connectors": [], "parent": null, "children": ["i", "a"], "type": "top"},
+        \\  "i": {"title": "i", "text": [], "connectors": ["ci"], "parent": "__top__", "children": [], "type": "initial"},
+        \\  "a": {"title": "A", "connectors": ["ca"], "parent": "__top__", "children": [], "type": "normal",
+        \\        "text": ["SIG [not g()]/ f()", "SIG [g()]/ f2()", "[not h()]/ k()"]}
+        \\}, "connectors": {
+        \\  "ci": {"parent": "i", "dir": "out", "transition": "t"},
+        \\  "ca": {"parent": "a", "dir": "in", "transition": "t"}
+        \\}, "transitions": {"t": {"start": "ci", "end": "ca", "label": ""}}, "notes": {}}
+    ;
+    const results = prj.generateFrom(testing.io, gpa, try std.json.parseFromSliceLeaky(Value, gpa, drawing, .{}), &msg, null) catch |err| {
+        std.debug.print("{s}\n", .{msg});
+        return err;
+    };
+    for (results) |r| {
+        if (r.err) |e| std.debug.print("{s}: {s}\n", .{ r.output_path, e });
+        try testing.expect(r.err == null);
+    }
+
+    for ([_][]const u8{ "c.c", "swc.c" }) |name| {
+        const c = try t.read(name);
+        try testing.expect(std.mem.indexOf(u8, c, "if (!g(self, e))") != null);
+        try testing.expect(std.mem.indexOf(u8, c, "if (g(self, e))") != null);
+        try testing.expect(std.mem.indexOf(u8, c, "if (!h(self, e))") != null);
+    }
+    // Both guards share one declaration.
+    for ([_][]const u8{ "h.h", "swc.h" }) |name| {
+        const h = try t.read(name);
+        try testing.expectEqual(1, std.mem.count(u8, h, "bool g"));
+        try testing.expectEqual(1, std.mem.count(u8, h, "bool h"));
+    }
+}
+
 test "Project: no configuration" {
     var t = try TestProject.init();
     defer t.deinit();
