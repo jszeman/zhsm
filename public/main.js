@@ -176,15 +176,28 @@ class App {
 
 		this.gui.set_view(this.model.get_view());
 
-		this.filepath = backend_data.path;
-		this.file_name = backend_data.fname;
-		this.title.textContent = this.file_name;
-		document.title = this.file_name;
+		this.set_file(backend_data);
 		
 		this.prop_editor = {
 			obj_id: null,
 			obj_type: null
 		};
+	}
+
+	// Show the opened file's name, with its full path (and the drawing's,
+	// when that is another file) in the name's tooltip. `file` is the
+	// server's {path, fname, drawing_path}.
+	set_file(file)
+	{
+		this.filepath = file.path;
+		this.file_name = file.fname;
+		this.title.textContent = this.file_name;
+		document.title = this.file_name;
+		let tip = file.path || '';
+		if (file.path && file.drawing_path && file.drawing_path !== file.path)
+			tip += `
+drawing: ${file.drawing_path}`;
+		this.title.title = tip;
 	}
 
 	changed()
@@ -753,10 +766,7 @@ class App {
 
 			const result = await res.json();
 			this.terminal.ok(`Saved drawing in ${result.drawing_path}`);
-			this.filepath = result.path;
-			this.file_name = result.fname;
-			this.title.textContent = this.file_name;
-			document.title = this.file_name;
+			this.set_file(result);
 			this.model.clr_changed();
 			return true;
 		} catch (err) {
