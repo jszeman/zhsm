@@ -7,10 +7,19 @@ const jinja = @import("vibe_jinja");
 
 const Allocator = std.mem.Allocator;
 
+/// Why rendering failed, when the template engine knows more than the
+/// error code.
+pub const Diagnostic = struct {
+    /// Line in the template source (1-based), 0 if unknown.
+    line: usize = 0,
+    message: []const u8 = "",
+};
+
 /// Render `source` with `data` bound to the template variable `data`.
 /// `name` is only used in error messages. Returns the rendered text,
-/// allocated with `gpa` (use an arena).
-pub fn render(gpa: Allocator, source: []const u8, name: []const u8, data: std.json.Value) ![]const u8 {
+/// allocated with `gpa` (use an arena). On a syntax error, `diag` (if
+/// given) says where and what is wrong.
+pub fn render(gpa: Allocator, source: []const u8, name: []const u8, data: std.json.Value, diag: ?*Diagnostic) ![]const u8 {
     var env = jinja.Environment.init(gpa);
     defer env.deinit();
 
@@ -18,7 +27,17 @@ pub fn render(gpa: Allocator, source: []const u8, name: []const u8, data: std.js
     // trim_blocks/lstrip_blocks settings but its lexer ignores them, so they
     // are applied to the source here.
     const normalized = try normalizeNewlines(gpa, source);
-    const template = try env.fromString(try applyBlockWhitespace(gpa, normalized), name);
+    var source_lines: std.ArrayList(u32) = .empty;
+    const processed = try applyBlockWhitespace(gpa, normalized, &source_lines);
+    const template = env.fromString(processed, name) catch |err| {
+        if (diag) |d| if (env.last_syntax_error) |info| {
+            d.* = .{
+                .line = sourceLine(processed, source_lines.items, info.lineno, info.column),
+                .message = try gpa.dupe(u8, info.message()),
+            };
+        };
+        return err;
+    };
 
     var vars = std.StringHashMap(jinja.Value).init(gpa);
     defer vars.deinit();
@@ -31,6 +50,20 @@ pub fn render(gpa: Allocator, source: []const u8, name: []const u8, data: std.js
     defer compiled.deinit();
 
     return compiled.render(&ctx, gpa);
+}
+
+/// Line in the original template of line `lineno`, column `column` (both
+/// 1-based, 0 if unknown) of `processed`, the output of
+/// applyBlockWhitespace. `source_lines` maps its bytes to source lines.
+fn sourceLine(processed: []const u8, source_lines: []const u32, lineno: usize, column: usize) usize {
+    if (lineno == 0 or source_lines.len == 0) return 0;
+    var offset: usize = 0;
+    for (1..lineno) |_| {
+        offset = (std.mem.indexOfScalarPos(u8, processed, offset, '\n') orelse return 0) + 1;
+    }
+    if (column > 0) offset += column - 1;
+    // An unexpected end of template is past the last byte.
+    return source_lines[@min(offset, source_lines.len - 1)];
 }
 
 /// Convert "\r\n" and lone "\r" line endings to "\n".
@@ -62,13 +95,16 @@ test "normalizeNewlines" {
 ///    removed, unless the tag ends with `+%}`/`+#}`.
 /// Variable tags (`{{ }}`) are left alone. The `+` markers are removed,
 /// `-` markers are left for the template engine.
-pub fn applyBlockWhitespace(gpa: Allocator, src: []const u8) ![]const u8 {
-    var out: std.ArrayList(u8) = try .initCapacity(gpa, src.len);
+/// If `source_lines` is given, it gets the source line (1-based) of each
+/// byte of the result, for error messages.
+pub fn applyBlockWhitespace(gpa: Allocator, src: []const u8, source_lines: ?*std.ArrayList(u32)) ![]const u8 {
+    var out: Output = .{ .src = src, .lines = source_lines };
+    try out.bytes.ensureTotalCapacity(gpa, src.len);
     var i: usize = 0;
 
     while (i < src.len) {
         if (i + 1 >= src.len or src[i] != '{' or (src[i + 1] != '%' and src[i + 1] != '#' and src[i + 1] != '{')) {
-            try out.append(gpa, src[i]);
+            try out.copy(gpa, i, i + 1);
             i += 1;
             continue;
         }
@@ -90,13 +126,13 @@ pub fn applyBlockWhitespace(gpa: Allocator, src: []const u8) ![]const u8 {
                 // whitespace was copied verbatim, so it ends the output.
                 var n: usize = 0;
                 while (n < i and (src[i - n - 1] == ' ' or src[i - n - 1] == '\t')) n += 1;
-                if (n == i or src[i - n - 1] == '\n') out.shrinkRetainingCapacity(out.items.len - n);
+                if (n == i or src[i - n - 1] == '\n') out.shrink(n);
             }
         }
 
         const end = findTagEnd(src, start, close, kind != '#') orelse {
             // Unterminated tag: leave it to the template engine to report.
-            try out.appendSlice(gpa, src[i..]);
+            try out.copy(gpa, i, src.len);
             break;
         };
 
@@ -104,9 +140,9 @@ pub fn applyBlockWhitespace(gpa: Allocator, src: []const u8) ![]const u8 {
         const keep_newline = kind != '{' and end > start and src[end - 1] == '+';
         if (keep_newline) body_end -= 1;
 
-        try out.appendSlice(gpa, src[i .. i + 2]);
-        try out.appendSlice(gpa, src[start..body_end]);
-        try out.appendSlice(gpa, close);
+        try out.copy(gpa, i, i + 2);
+        try out.copy(gpa, start, body_end);
+        try out.copy(gpa, end, end + close.len);
         i = end + close.len;
 
         // trim_blocks: drop the newline right after a block or comment tag.
@@ -119,8 +155,35 @@ pub fn applyBlockWhitespace(gpa: Allocator, src: []const u8) ![]const u8 {
         }
     }
 
-    return out.toOwnedSlice(gpa);
+    return out.bytes.toOwnedSlice(gpa);
 }
+
+/// applyBlockWhitespace's output, with the source line of each byte.
+const Output = struct {
+    src: []const u8,
+    bytes: std.ArrayList(u8) = .empty,
+    lines: ?*std.ArrayList(u32),
+    /// Source line of `src[pos]`.
+    line: u32 = 1,
+    pos: usize = 0,
+
+    /// Append `src[from..to]`. Calls never go back in `src`.
+    fn copy(self: *Output, gpa: Allocator, from: usize, to: usize) !void {
+        try self.bytes.appendSlice(gpa, self.src[from..to]);
+        const lines = self.lines orelse return;
+        for (from..to) |p| {
+            while (self.pos < p) : (self.pos += 1) {
+                if (self.src[self.pos] == '\n') self.line += 1;
+            }
+            try lines.append(gpa, self.line);
+        }
+    }
+
+    fn shrink(self: *Output, n: usize) void {
+        self.bytes.shrinkRetainingCapacity(self.bytes.items.len - n);
+        if (self.lines) |lines| lines.shrinkRetainingCapacity(lines.items.len - n);
+    }
+};
 
 /// Index of `close` at or after `from`, skipping quoted strings if
 /// `strings` is set.
@@ -151,7 +214,7 @@ test "applyBlockWhitespace" {
 
     try std.testing.expectEqualStrings(
         "{% if x %}a\n{# c #}b {{ v }}\n  x {% y %}{% z \"%}\" %}  {% k %}{% m %}\n",
-        try applyBlockWhitespace(gpa, "  {% if x %}\na\n\t{# c #}\nb {{ v }}\n  x {% y %}\n{% z \"%}\" %}\n  {%+ k %}\n  {% m +%}\n"),
+        try applyBlockWhitespace(gpa, "  {% if x %}\na\n\t{# c #}\nb {{ v }}\n  x {% y %}\n{% z \"%}\" %}\n  {%+ k %}\n  {% m +%}\n", null),
     );
 }
 
@@ -171,7 +234,7 @@ test "render: trim and lstrip blocks" {
         \\    {% endif %}
         \\{% endfor %}
         \\
-    , "test", data);
+    , "test", data, null);
 
     try std.testing.expectEqualStrings("xa\nxb\n", out);
 }
@@ -186,7 +249,7 @@ fn expectRender(expected: []const u8, source: []const u8) !void {
         \\ "l": ["b", "a"], "note": "one\n\ntwo\n",
         \\ "f": [295.0, -165.0, 38.000000000000014, 0.5, 1e16, 1.5e-5, 3]}
     , .{});
-    try std.testing.expectEqualStrings(expected, try render(gpa, source, "test", data));
+    try std.testing.expectEqualStrings(expected, try render(gpa, source, "test", data, null));
 }
 
 // The following cover the patches in deps/vibe_jinja (see VENDORED.md).
@@ -227,4 +290,48 @@ test "render: indent" {
     try expectRender("one\n\n        two\n", "{{ data.note | indent(width=8) }}");
     try expectRender("one\n\n  two\n", "{{ data.note | indent(2) }}");
     try expectRender("--one\n--\n--two\n", "{{ data.note | indent('--', first=true, blank=true) }}");
+}
+
+fn expectSyntaxError(line: usize, message: []const u8, source: []const u8) !void {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+
+    const data = try std.json.parseFromSliceLeaky(std.json.Value, gpa,
+        \\{"l": ["b", "a"]}
+    , .{});
+    var diag: Diagnostic = .{};
+    try std.testing.expectError(error.SyntaxError, render(gpa, source, "test", data, &diag));
+    try std.testing.expectEqualStrings(message, diag.message);
+    try std.testing.expectEqual(line, diag.line);
+}
+
+// Syntax errors used to be skipped, rendering an empty output (see the
+// "vendored patch" notes in deps/vibe_jinja/src/parser.zig).
+
+test "render: unclosed variable tag" {
+    try expectSyntaxError(2, "unexpected '}'", "{% for x in data.l %}\n{{ x }\n{% endfor %}");
+}
+
+test "render: missing endfor" {
+    try expectSyntaxError(2, "'for' is not closed: expected 'else' or 'endfor'", "\n{% for x in data.l %}{{ x }}\n");
+    try expectSyntaxError(1, "'for' is not closed: expected 'endfor'", "{% for x in data.l %}{% else %}\n");
+}
+
+test "render: missing endif" {
+    try expectSyntaxError(1, "'if' is not closed: expected 'elif', 'else' or 'endif'", "{% if data.l %}\nx\n");
+    try expectSyntaxError(3, "'if' is not closed: expected 'endif'", "\n\n{% if data.l %}{% else %}x\n");
+}
+
+test "render: if without condition" {
+    try expectSyntaxError(1, "unexpected '%}'", "{% if %}x{% endif %}");
+}
+
+test "render: unknown filter" {
+    try expectSyntaxError(3, "no filter named 'nosuchfilter'", "{% if data.l %}\n{% endif %}\n{{ data.l | nosuchfilter }}");
+}
+
+test "render: unknown and stray tags" {
+    try expectSyntaxError(2, "unknown tag 'endfro'", "{% for x in data.l %}{{ x }}\n{% endfro %}");
+    try expectSyntaxError(1, "unexpected tag 'endif'", "x{% endif %}");
 }

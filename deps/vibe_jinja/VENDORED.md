@@ -19,10 +19,17 @@ changes. Candidates for upstream pull requests:
   arguments were ignored. Items without the attribute compare equal, so the
   stable sort keeps their order (e.g. `dict.items() | sort(attribute='x')`).
 - Floats print like Python's `str()`: `295.0`, `1e+16`, `1.5e-05`, `nan`.
+- Syntax errors stop parsing. The parser used to skip the broken statement
+  ("error recovery"), so a missing `{% endfor %}`, an unclosed `{{` or
+  `{% if %}` rendered as empty output without an error. Now the first error
+  fails `fromString`, and `Environment.last_syntax_error` has its line,
+  column and message. Also, like Jinja2: a missing `{% endif %}`, unknown or
+  stray block tags (e.g. `{% endfro %}`) and unknown filter names (checked
+  at parse time) are syntax errors.
 
 Changed files: `src/value.zig`, `src/value_format.zig`, `src/filters.zig`,
 `src/filter_support.zig`, `src/environment.zig`, `src/compiler.zig`,
-`src/bytecode_vm.zig`. Patched places are marked with "vendored patch".
+`src/bytecode_vm.zig`, `src/parser.zig`. Patched places are marked with "vendored patch".
 Template-level tests for all patches are in `src/render.zig` of the parent
 project.
 

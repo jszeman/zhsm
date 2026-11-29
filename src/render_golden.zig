@@ -50,7 +50,7 @@ pub fn main(init: std.process.Init) !void {
     const template_name = job.object.get("template").?.string;
     const source = try findTemplate(io, gpa, test_data, job.object.get("search_path").?, template_name);
 
-    const actual = render.render(gpa, source, template_name, ir.data) catch |err| {
+    const actual = render.render(gpa, source, template_name, ir.data, null) catch |err| {
         std.debug.print("{s}: render failed: {t}\n", .{ job_name, err });
         std.process.exit(1);
     };

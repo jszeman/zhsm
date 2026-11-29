@@ -7,6 +7,29 @@ const nodes = @import("nodes.zig");
 
 pub const ParseError = exceptions.TemplateError || std.mem.Allocator.Error;
 
+/// vendored patch: where and why parsing stopped. The parser stops at the
+/// first syntax error (instead of skipping the broken statement) and records
+/// it here.
+pub const SyntaxErrorInfo = struct {
+    /// Line and column (1-based) in the source given to the lexer, 0 if
+    /// unknown.
+    lineno: usize,
+    column: usize,
+    buf: [256]u8 = undefined,
+    len: usize = 0,
+
+    pub fn message(self: *const SyntaxErrorInfo) []const u8 {
+        return self.buf[0..self.len];
+    }
+};
+
+/// vendored patch: lets the parser reject unknown filter names, like
+/// Jinja2's "No filter named ..." compile-time error.
+pub const FilterLookupHandle = struct {
+    ptr: *anyopaque,
+    hasFilterFn: *const fn (*anyopaque, []const u8) bool,
+};
+
 pub const ExtensionRegistryHandle = struct {
     ptr: *anyopaque,
     handlesTagFn: *const fn (*anyopaque, []const u8) bool,
@@ -39,6 +62,9 @@ pub const Parser = struct {
     /// A for-loop iterable suppresses a conditional expression only at its
     /// outer parse depth; parenthesized and collection expressions retain it.
     conditional_expression_suppression_depth: ?usize = null,
+    /// vendored patch: the first syntax error, see `SyntaxErrorInfo`.
+    syntax_error: ?SyntaxErrorInfo = null,
+    filter_lookup: ?FilterLookupHandle = null,
 
     const Self = @This();
 
@@ -54,7 +80,59 @@ pub const Parser = struct {
             .stream = stream,
             .filename = filename,
             .allocator = allocator,
+            .filter_lookup = if (@hasDecl(Env, "parserFilterLookup"))
+                env.parserFilterLookup()
+            else
+                null,
         };
+    }
+
+    /// vendored patch: record a syntax error (the first one wins) and return
+    /// error.SyntaxError.
+    pub fn fail(self: *Self, at: ?Token, comptime fmt: []const u8, args: anytype) exceptions.TemplateError {
+        if (self.syntax_error == null) {
+            var info: SyntaxErrorInfo = .{
+                .lineno = if (at) |t| t.lineno else 0,
+                .column = if (at) |t| t.column else 0,
+            };
+            const written = std.fmt.bufPrint(&info.buf, fmt, args) catch blk: {
+                const ellipsis = "...";
+                @memcpy(info.buf[info.buf.len - ellipsis.len ..], ellipsis);
+                break :blk info.buf[0..];
+            };
+            info.len = written.len;
+            self.syntax_error = info;
+        }
+        return exceptions.TemplateError.SyntaxError;
+    }
+
+    /// vendored patch: a token as it appears in an error message.
+    fn describeToken(token: Token) []const u8 {
+        return switch (token.kind) {
+            .EOF => "end of template",
+            .DATA => if (std.mem.eql(u8, token.value, "\n")) "end of line" else token.value,
+            else => token.value,
+        };
+    }
+
+    /// vendored patch: record "unexpected <current token>", unless a more
+    /// specific error was recorded already.
+    fn failUnexpected(self: *Self) exceptions.TemplateError {
+        const token = self.stream.current() orelse
+            return self.fail(null, "unexpected end of template", .{});
+        return self.fail(token, "unexpected '{s}'", .{describeToken(token)});
+    }
+
+    /// vendored patch: an "expected 'a', 'b' or 'c'" list of block tags.
+    fn formatExpectedTags(buf: []u8, tags: []const TokenKind) []const u8 {
+        var w: std.Io.Writer = .fixed(buf);
+        for (tags, 0..) |tag, i| {
+            if (i > 0) w.writeAll(if (i + 1 == tags.len) " or " else ", ") catch break;
+            w.writeByte('\'') catch break;
+            for (@tagName(tag)) |c| w.writeByte(std.ascii.toLower(c)) catch break;
+            w.writeByte('\'') catch break;
+        }
+        return w.buffered();
     }
 
     /// Parse the template and return the AST root node
@@ -73,13 +151,11 @@ pub const Parser = struct {
                     try template.body.append(self.allocator, stmt);
                 }
             } else |err| {
-                // On error, try to recover by skipping to next statement boundary
-                switch (err) {
-                    exceptions.TemplateError.SyntaxError => {
-                        self.recoverToNextStatement();
-                    },
-                    else => return err,
-                }
+                // vendored patch: no error recovery. Skipping the broken
+                // statement rendered broken templates as (partly) empty
+                // output without any error.
+                if (err == exceptions.TemplateError.SyntaxError) return self.failUnexpected();
+                return err;
             }
 
             // Guarantee forward progress: if neither the statement parse nor
@@ -102,48 +178,6 @@ pub const Parser = struct {
         }
 
         return template;
-    }
-
-    /// Error recovery: skip to next statement boundary
-    /// This allows parsing to continue after syntax errors
-    fn recoverToNextStatement(self: *Self) void {
-        while (self.stream.hasNext()) {
-            const token = self.stream.current() orelse break;
-
-            // Stop at statement boundaries
-            if (token.kind == .BLOCK_BEGIN or
-                token.kind == .VARIABLE_BEGIN or
-                token.kind == .COMMENT_BEGIN or
-                token.kind == .EOF)
-            {
-                break;
-            }
-
-            _ = self.stream.next();
-        }
-    }
-
-    /// Skip the remainder of a block statement, up to and including its BLOCK_END
-    /// Stops early (without consuming) at the start of another statement or EOF
-    fn skipToBlockEnd(self: *Self) void {
-        while (self.stream.hasNext()) {
-            const token = self.stream.current() orelse return;
-
-            if (token.kind == .BLOCK_END) {
-                _ = self.stream.next();
-                return;
-            }
-
-            if (token.kind == .BLOCK_BEGIN or
-                token.kind == .VARIABLE_BEGIN or
-                token.kind == .COMMENT_BEGIN or
-                token.kind == .EOF)
-            {
-                return;
-            }
-
-            _ = self.stream.next();
-        }
     }
 
     /// Parse a statement
@@ -298,17 +332,19 @@ pub const Parser = struct {
                         }
                     }
 
-                    // Unknown block statement — skip the whole {% ... %} block so
-                    // the caller's parse loop makes forward progress
-                    self.skipToBlockEnd();
-                    return null;
+                    // vendored patch: unknown block statements are errors, like
+                    // in Jinja2 (they were skipped).
+                    return self.fail(nt, "unknown tag '{s}'", .{name});
                 }
             }
 
-            // Orphaned or unrecognized block tag (e.g. a stray {% endif %} left
-            // behind by error recovery) — skip it rather than spinning on it
-            self.skipToBlockEnd();
-            return null;
+            // vendored patch: orphaned or unrecognized block tags (e.g. a
+            // stray {% endif %}) are errors, like in Jinja2 (they were skipped).
+            if (name_token) |nt| {
+                if (nt.kind == .EOF or nt.kind == .BLOCK_END) return self.failUnexpected();
+                return self.fail(nt, "unexpected tag '{s}'", .{nt.value});
+            }
+            return self.failUnexpected();
         }
 
         // Check for variable output
@@ -1181,6 +1217,13 @@ pub const Parser = struct {
             if (filter_name_token.kind != .NAME) {
                 return exceptions.TemplateError.SyntaxError;
             }
+            // vendored patch: unknown filters are errors at parse time, like
+            // in Jinja2 (they failed at render time without a reason).
+            if (self.filter_lookup) |lookup| {
+                if (!lookup.hasFilterFn(lookup.ptr, filter_name_token.value)) {
+                    return self.fail(filter_name_token, "no filter named '{s}'", .{filter_name_token.value});
+                }
+            }
             const filter_name = try self.allocator.dupe(u8, filter_name_token.value);
             errdefer self.allocator.free(filter_name);
 
@@ -1666,7 +1709,7 @@ pub const Parser = struct {
         return false;
     }
 
-    fn parseBodyUntil(self: *Self, terminators: []const TokenKind) ParseError!ParsedBody {
+    fn parseBodyUntil(self: *Self, terminators: []const TokenKind, opener: Token) ParseError!ParsedBody {
         var statements = std.ArrayList(*nodes.Stmt).empty;
         errdefer {
             for (statements.items) |stmt| stmt.deinit(self.allocator);
@@ -1687,11 +1730,12 @@ pub const Parser = struct {
                 continue;
             }
 
-            const token = self.stream.current() orelse return exceptions.TemplateError.SyntaxError;
-            if (token.kind == .EOF) return exceptions.TemplateError.SyntaxError;
+            const token = self.stream.current() orelse break;
+            if (token.kind == .EOF) break;
             _ = self.stream.next();
         }
-        return exceptions.TemplateError.SyntaxError;
+        var buf: [96]u8 = undefined;
+        return self.fail(opener, "'{s}' is not closed: expected {s}", .{ opener.value, formatExpectedTags(&buf, terminators) });
     }
 
     /// Parse for loop statement
@@ -1773,12 +1817,12 @@ pub const Parser = struct {
         if (header_end.kind != .BLOCK_END) return exceptions.TemplateError.SyntaxError;
         _ = self.stream.next();
 
-        var body = try self.parseBodyUntil(&.{ .ELSE, .ENDFOR });
+        var body = try self.parseBodyUntil(&.{ .ELSE, .ENDFOR }, for_token);
         errdefer body.deinit(self.allocator);
         var else_body = ParsedBody{ .statements = std.ArrayList(*nodes.Stmt).empty, .terminator = .ENDFOR };
         errdefer else_body.deinit(self.allocator);
         if (body.terminator == .ELSE) {
-            else_body = try self.parseBodyUntil(&.{.ENDFOR});
+            else_body = try self.parseBodyUntil(&.{.ENDFOR}, for_token);
         }
 
         const for_node = try self.allocator.create(nodes.For);
@@ -2337,7 +2381,7 @@ pub const Parser = struct {
         if (header_end.kind != .BLOCK_END) return exceptions.TemplateError.SyntaxError;
         _ = self.stream.next();
 
-        var body = try self.parseBodyUntil(&.{.ENDMACRO});
+        var body = try self.parseBodyUntil(&.{.ENDMACRO}, macro_token);
         errdefer body.deinit(self.allocator);
 
         const macro = try self.allocator.create(nodes.Macro);
@@ -3068,6 +3112,7 @@ pub const Parser = struct {
         var else_body = std.ArrayList(*nodes.Stmt).empty;
         var has_else = false;
         var if_body_saved = false; // Track if if_body has been saved
+        var closed = false; // vendored patch: {% endif %} seen
 
         errdefer {
             for (elif_conditions.items) |*expr| {
@@ -3110,9 +3155,12 @@ pub const Parser = struct {
                             if (block_end) |be| {
                                 if (be.kind == .BLOCK_END) {
                                     _ = self.stream.next();
+                                    closed = true;
                                     break;
                                 }
                             }
+                            // vendored patch: "{% endif" without "%}"
+                            return self.failUnexpected();
                         } else if (nt.kind == .ELIF) {
                             _ = self.stream.next(); // consume BLOCK_BEGIN
                             self.skipWhitespace();
@@ -3189,6 +3237,13 @@ pub const Parser = struct {
                     break;
                 }
             }
+        }
+
+        // vendored patch: a missing {% endif %} was accepted silently.
+        if (!closed) {
+            const expected: []const TokenKind = if (has_else) &.{.ENDIF} else &.{ .ELIF, .ELSE, .ENDIF };
+            var buf: [96]u8 = undefined;
+            return self.fail(if_token, "'if' is not closed: expected {s}", .{formatExpectedTags(&buf, expected)});
         }
 
         // Create If node

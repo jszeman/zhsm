@@ -208,8 +208,12 @@ pub const Project = struct {
                 return fail(gpa, msg, "cannot write {s}: {t}", .{ ir_path, err });
         }
 
-        const text = render.render(gpa, source, job.template, ir.data) catch |err|
-            return fail(gpa, msg, "rendering {s} failed: {t}", .{ job.template, err });
+        var diag: render.Diagnostic = .{};
+        const text = render.render(gpa, source, job.template, ir.data, &diag) catch |err| {
+            if (diag.message.len == 0) return fail(gpa, msg, "rendering {s} failed: {t}", .{ job.template, err });
+            if (diag.line == 0) return fail(gpa, msg, "rendering {s} failed: {s}", .{ job.template, diag.message });
+            return fail(gpa, msg, "rendering {s} failed: line {d}: {s}", .{ job.template, diag.line, diag.message });
+        };
 
         const existing: ?[]const u8 = cwd.readFileAlloc(io, output_path, gpa, .unlimited) catch |err| switch (err) {
             error.FileNotFound => null,

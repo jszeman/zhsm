@@ -126,6 +126,8 @@ pub const Environment = struct {
     globals_map: std.StringHashMap(Value),
     extension_registry: ?*extensions.ExtensionRegistry,
     active_template_loads: std.StringHashMap(usize),
+    /// vendored patch: set when `fromString` fails with a syntax error.
+    last_syntax_error: ?parser.SyntaxErrorInfo = null,
 
     // Cache
     template_cache: ?*LRUCache,
@@ -725,6 +727,16 @@ pub const Environment = struct {
         };
     }
 
+    /// vendored patch: see parser.FilterLookupHandle.
+    pub fn parserFilterLookup(self: *Self) ?parser.FilterLookupHandle {
+        return .{ .ptr = @ptrCast(self), .hasFilterFn = hasFilterOpaque };
+    }
+
+    fn hasFilterOpaque(ptr: *anyopaque, name: []const u8) bool {
+        const self: *Self = @ptrCast(@alignCast(ptr));
+        return self.getFilter(name) != null;
+    }
+
     pub const TemplateLoadGuard = struct {
         env: *Self,
         name: []const u8,
@@ -842,7 +854,12 @@ pub const Environment = struct {
 
         // Parse
         var pars = parser.Parser.init(self, token_stream, template_name, self.allocator);
-        const template = try pars.parse();
+        self.last_syntax_error = null;
+        const template = pars.parse() catch |err| {
+            // vendored patch: keep where and why parsing failed.
+            self.last_syntax_error = pars.syntax_error;
+            return err;
+        };
 
         // Optimize if enabled
         if (self.optimized) {

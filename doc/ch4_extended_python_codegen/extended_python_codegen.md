@@ -59,7 +59,7 @@ The template engine doesn't complain about a missing dictionary key: it treats t
 
 The issue lies in the `state_1.signals.SPACE.guards` dictionary, which contains only the key `double_space()`. However, the template assumes that a `""` key will always be present: `{% for func in signal.guards[""].funcs %}` loops over nothing.
 
-(The template engine is forgiving with syntax mistakes too: currently some of them, such as a missing `{% endfor %}` or an unclosed `{{`, also produce empty output instead of an error, while others, such as an unknown filter, fail the job with a short message in the messages panel. If a generated file comes out empty or cut short, check the template first. Mistakes in the drawing's texts, on the other hand, are reported in the messages panel with their location, and clicking the message highlights the state or transition in the drawing.)
+(The template engine is not forgiving with syntax mistakes, though. A missing `{% endfor %}` or `{% endif %}`, an unclosed `{{`, a misspelled tag or an unknown filter fails the job, and the output file is left as it was. The messages panel names the template, the line and the problem, for example `rendering python_template.jinja failed: line 12: 'for' is not closed: expected 'else' or 'endfor'`. Errors that only show up while rendering, such as calling a function that doesn't exist, also fail the job, but their message is shorter and has no line number. Mistakes in the drawing's texts are reported in the messages panel with their location too, and clicking the message highlights the state or transition in the drawing.)
 
 To resolve this, we can add an `if` statement around the signal code generator segment, like this:
 
