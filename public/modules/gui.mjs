@@ -124,6 +124,14 @@ export class Gui {
 		return true;
 	}
 
+	// Move the drawing by (dx, dy) pixels on the screen.
+	pan_by(dx, dy)
+	{
+		const [tx, ty] = this.view.translate;
+		this.view.translate = [tx + dx, ty + dy];
+		this.set_transform();
+	}
+
 	pan_up()
 	{
 		this.view.translate[1] += this.pan_speed;

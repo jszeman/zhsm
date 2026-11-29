@@ -58,7 +58,7 @@ The keys work while no text field has the focus. New states appear where the mou
 | `Ctrl`+`Shift`+click a transition | Redraw the whole transition, keeping its label |
 | `Alt`+click a transition | Normalize a straight transition: one vertex in the middle, the label centered |
 
-While a transition is redrawn, the original stays visible, faded, until the new one is finished; `Escape` puts the original back.
+While a transition is drawn, the wheel still zooms and scrolls, and moving the mouse to the edge of the drawing pans the view, so the transition can reach states that are out of view. While a transition is redrawn, the original stays visible, faded, until the new one is finished; `Escape` puts the original back.
 
 ### Messages panel
 

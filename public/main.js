@@ -126,9 +126,14 @@ class App {
 		});
 
 		this.body.addEventListener('mousemove', event => {
+			this.mouse_client = [event.clientX, event.clientY];
 			this.mouse_pos = this.gui.get_absolute_pos(event);
 			this.dispatch('MOUSEMOVE', event);
+			this.edge_pan();
 		});
+		// The pointer left the page: don't keep panning toward where it was.
+		document.documentElement.addEventListener('mouseleave', () => { this.mouse_client = null; });
+		this.edge_pan_frame = null;
 
 		this.body.addEventListener('mouseup', event => {
 			this.dispatch('MOUSEUP', event);
@@ -241,6 +246,35 @@ drawing: ${file.drawing_path}`;
 		this.push_state_changes_to_gui();
 
 		this.model.ack_changes();
+	}
+
+	// While a transition is drawn, pan the view when the pointer is near an
+	// edge of the drawing (or past it), so the transition can reach parts
+	// that are out of view. The closer to the edge, the faster it pans. Runs
+	// once per animation frame for as long as the pointer stays there.
+	edge_pan()
+	{
+		if (this.edge_pan_frame !== null) return; // already running
+		const EDGE = 30;     // pixels from the edge where panning starts
+		const MAX_SPEED = 12; // pixels per frame at the edge
+
+		const step = () => {
+			this.edge_pan_frame = null;
+			if (this.state !== this.transition_drawing_state || !this.mouse_client) return;
+
+			const [x, y] = this.mouse_client;
+			const view = this.gui.svg.getBoundingClientRect();
+			const speed = dist => (dist < EDGE) ? MAX_SPEED * Math.min(1, (EDGE - dist) / EDGE) : 0;
+			const dx = speed(x - view.left) - speed(view.right - x);
+			const dy = speed(y - view.top) - speed(view.bottom - y);
+			if (dx === 0 && dy === 0) return;
+
+			this.gui.pan_by(dx, dy);
+			this.mouse_pos = this.gui.get_absolute_pos({ clientX: x, clientY: y });
+			this.dispatch('MOUSEMOVE', null);
+			this.edge_pan_frame = requestAnimationFrame(step);
+		};
+		this.edge_pan_frame = requestAnimationFrame(step);
 	}
 
 	dispatch(event, data)
@@ -576,49 +610,9 @@ drawing: ${file.drawing_path}`;
 				break;
 
 			case 'DRAWING_CTRL_WHEEL':
-				{
-					data.stopPropagation();
-					data.preventDefault();
-					const p = this.gui.get_absolute_pos(data);
-					if (data.deltaY < 0)
-					{
-						this.gui.zoom_in(p);
-					}
-					else
-					{
-						this.gui.zoom_out(p);
-					}
-				}
-				break;
-
 			case 'DRAWING_WHEEL':
-				{
-					data.stopPropagation();
-					data.preventDefault();
-					if (data.deltaY < 0)
-					{
-						this.gui.pan_up();
-					}
-					else
-					{
-						this.gui.pan_down();
-					}
-				}
-				break;
-
 			case 'DRAWING_SHIFT_WHEEL':
-				{
-					data.stopPropagation();
-					data.preventDefault();
-					if (data.deltaY < 0)
-					{
-						this.gui.pan_right();
-					}
-					else
-					{
-						this.gui.pan_left();
-					}
-				}
+				this.view_wheel(event, data);
 				break;
 
 			case 'DRAWING_CTRL_MDOWN':
@@ -1157,6 +1151,55 @@ drawing: ${file.drawing_path}`;
 		this.gui.set_cursor('crosshair');
 	}
 
+	// Ctrl+wheel zooms at the pointer, the wheel scrolls up and down and
+	// Shift+wheel left and right. Used in every state where the view may
+	// move: idle and while a transition is started or drawn.
+	view_wheel(event, data)
+	{
+		data.stopPropagation();
+		data.preventDefault();
+		switch(event)
+		{
+			case 'DRAWING_CTRL_WHEEL':
+				{
+					const p = this.gui.get_absolute_pos(data);
+					if (data.deltaY < 0)
+					{
+						this.gui.zoom_in(p);
+					}
+					else
+					{
+						this.gui.zoom_out(p);
+					}
+				}
+				break;
+
+			case 'DRAWING_WHEEL':
+				if (data.deltaY < 0)
+				{
+					this.gui.pan_up();
+				}
+				else
+				{
+					this.gui.pan_down();
+				}
+				break;
+
+			case 'DRAWING_SHIFT_WHEEL':
+				if (data.deltaY < 0)
+				{
+					this.gui.pan_right();
+				}
+				else
+				{
+					this.gui.pan_left();
+				}
+				break;
+		}
+		// The pointer now points at another place in the drawing.
+		this.mouse_pos = this.gui.get_absolute_pos(data);
+	}
+
 	select_tr_start_state(event, data)
 	{
 		switch(event)
@@ -1176,6 +1219,12 @@ drawing: ${file.drawing_path}`;
 						this.state = this.idle_state;
 						break;
 				}
+				break;
+
+			case 'DRAWING_CTRL_WHEEL':
+			case 'DRAWING_WHEEL':
+			case 'DRAWING_SHIFT_WHEEL':
+				this.view_wheel(event, data);
 				break;
 
 			case 'STATE_BORDER_CLICK':
@@ -1283,6 +1332,13 @@ drawing: ${file.drawing_path}`;
 			case 'MOUSEMOVE':
 				this.model.set_transition_endpoint(this.tr_draw_data.trans_id, this.mouse_pos);
 				break
+
+			case 'DRAWING_CTRL_WHEEL':
+			case 'DRAWING_WHEEL':
+			case 'DRAWING_SHIFT_WHEEL':
+				this.view_wheel(event, data);
+				this.model.set_transition_endpoint(this.tr_draw_data.trans_id, this.mouse_pos);
+				break;
 
 			case 'CLICK':
 				this.model.add_transition_vertex(this.tr_draw_data.trans_id);
