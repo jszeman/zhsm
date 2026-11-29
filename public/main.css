@@ -226,6 +226,22 @@ svg {
     background-color: var(--sidebar-selected);
 }
 
+.about {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 1em;
+    color: var(--muted);
+    font: 0.9em arial,helvetica,sans-serif;
+}
+
+.about a {
+    color: var(--button);
+}
+
+:root[data-theme="dark"] .about a {
+    color: var(--function-hover);
+}
+
 .row {
     display: flex;
     flex-direction: row;

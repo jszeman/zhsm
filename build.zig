@@ -256,6 +256,10 @@ pub fn build(b: *std.Build) void {
     exe.root_module.addImport("public_files", publicFilesModule(b) catch |err| {
         std.debug.panic("failed to embed {s}: {t}", .{ public_dir, err });
     });
+    // The package version from build.zig.zon, shown in the editor.
+    const build_options = b.addOptions();
+    build_options.addOption([]const u8, "version", @import("build.zig.zon").version);
+    exe.root_module.addOptions("build_options", build_options);
     mod_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
     exe_tests.root_module.addImport("vibe_jinja", vibe_jinja.module("vibe_jinja"));
 }

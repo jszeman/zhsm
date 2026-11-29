@@ -8,6 +8,8 @@ const project = @import("project.zig");
 const cli = @import("cli.zig");
 /// The editor's web frontend (public/), embedded by build.zig.
 const public_files = @import("public_files");
+/// The package version (build.zig.zon), passed in by build.zig.
+const version = @import("build_options").version;
 
 test {
     _ = project;
@@ -74,7 +76,7 @@ fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !void {
     };
     defer server.deinit(io);
 
-    log.info("Serving {s} on http://{s}:{d}", .{ options.public_dir orelse "the built-in editor", options.host, options.port });
+    log.info("zhsm {s}: serving {s} on http://{s}:{d}", .{ version, options.public_dir orelse "the built-in editor", options.host, options.port });
 
     // Each connection is handled as its own async task so multiple
     // clients can be served concurrently.
@@ -168,6 +170,10 @@ fn handleConnection(io: Io, gpa: std.mem.Allocator, public_dir: ?[]const u8, str
             handleCodegen(io, gpa, &req)
         else if (std.mem.eql(u8, target_path, "/api/save"))
             handleSave(io, gpa, &req, public_dir)
+        else if (std.mem.eql(u8, target_path, "/api/version"))
+            req.respond("{\"version\":\"" ++ version ++ "\"}", .{
+                .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+            })
         else
             serveFile(io, gpa, &req, public_dir);
 

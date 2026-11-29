@@ -109,6 +109,15 @@ class App {
 		this.fit_btn = document.querySelector('#btn-fit');
 		this.fit_btn.addEventListener('click', () => this.gui.fit_all());
 
+		// The version under the help table; it stays "zhsm" if unknown.
+		fetch('/api/version')
+			.then(res => res.ok ? res.json() : null)
+			.then(info => {
+				if (info && info.version)
+					document.querySelector('#version').textContent = `zhsm ${info.version}`;
+			})
+			.catch(() => {});
+
 		// Light or dark: the page head sets the saved choice or the system
 		// setting; the button switches and remembers it. Until a choice is
 		// saved, the theme follows the system setting.

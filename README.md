@@ -85,3 +85,7 @@ So just for fun, I decided to create my own state machine framework as a learnin
 Since I already knew Python, I initially wanted to use Tkinter to build the GUI. Unfortunately, the lack of antialiasing made the drawings look terrible. GTK and Qt were viable options, but installing them can be fiddly and I did not want them as dependencies. Finally, I realized that SVG rendered in the browser would look great, allow saving the drawings as-is, and communication between the browser and a Python backend would be simple by using the Eel package. That approach worked, and I kept adding features until I had roughly what I needed.
 
 I began using the code generator and the C framework for my projects, implementing features as new requirements and ideas came up.
+
+## License
+
+zhsm is released under the [MIT License](LICENSE).
