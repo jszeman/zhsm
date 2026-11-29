@@ -821,7 +821,9 @@ drawing: ${file.drawing_path}`;
 	// Editing keys of the sidebar's Text area:
 	//   Tab        insert 4 spaces; with several lines selected, indent them
 	//   Shift+Tab  remove up to 4 leading spaces from the current line(s)
-	//   Enter      start the new line with the current line's indentation
+	//   Enter      start the new line with the current line's indentation,
+	//              one level deeper after a line ending with '{'
+	//   }          on a line with only spaces, remove one level first
 	//   Ctrl+Enter apply the text
 	// A sidebar field lost the focus: the drawing's keys work again, whatever
 	// state the editor is in (only the idle state handles the BLUR events).
@@ -844,12 +846,29 @@ drawing: ${file.drawing_path}`;
 			return;
 		}
 
-		if (e.ctrlKey || e.altKey || e.metaKey) return;
-
 		const ta = this.text_area;
 		const v = ta.value;
 		const [start, end] = [ta.selectionStart, ta.selectionEnd];
 		const line_start = v.lastIndexOf('\n', start - 1) + 1;
+		let line_end = v.indexOf('\n', start);
+		if (line_end < 0) line_end = v.length;
+
+		// '}' on an otherwise empty line closes a block: one level less.
+		// Checked before the modifiers, because on many keyboards '}' is
+		// typed with AltGr, which the browser reports as Ctrl+Alt.
+		if ((e.key === '}') && !e.metaKey && (start === end))
+		{
+			const before = v.slice(line_start, start);
+			const after = v.slice(start, line_end);
+			if (/^ +$/.test(before) && /^ *$/.test(after))
+			{
+				e.preventDefault();
+				this.text_area_replace(line_start, start, before.replace(INDENT_PREFIX, '') + '}');
+				return;
+			}
+		}
+
+		if (e.ctrlKey || e.altKey || e.metaKey) return;
 
 		if (e.key === 'Tab')
 		{
@@ -866,31 +885,48 @@ drawing: ${file.drawing_path}`;
 			// The whole lines touched by the selection. A selection ending
 			// right after a newline does not include the next line.
 			const last = ((end > start) && (v[end - 1] === '\n')) ? end - 1 : end;
-			let line_end = v.indexOf('\n', last);
-			if (line_end < 0) line_end = v.length;
+			let sel_end = v.indexOf('\n', last);
+			if (sel_end < 0) sel_end = v.length;
 
-			const lines = v.slice(line_start, line_end).split('\n');
+			const lines = v.slice(line_start, sel_end).split('\n');
 			const changed = e.shiftKey
 				? lines.map(l => l.replace(INDENT_PREFIX, ''))
 				: lines.map(l => (l.length > 0) ? INDENT + l : l);
 
-			this.text_area_replace(line_start, line_end, changed.join('\n'));
+			this.text_area_replace(line_start, sel_end, changed.join('\n'));
 
 			// Keep the selection on the same text.
 			const first_delta = changed[0].length - lines[0].length;
-			const total_delta = changed.join('\n').length - (line_end - line_start);
+			const total_delta = changed.join('\n').length - (sel_end - line_start);
 			const new_start = Math.max(line_start, start + first_delta);
 			const new_end = (end > start) ? Math.max(new_start, end + total_delta) : new_start;
 			ta.setSelectionRange(new_start, new_end);
 		}
 		else if ((e.key === 'Enter') && !e.shiftKey)
 		{
-			const indent = v.slice(line_start, start).match(/^ */)[0];
-			if (indent.length === 0) return; // the default newline
+			const before = v.slice(line_start, start);
+			const indent = before.match(/^ */)[0];
+			if (!/\{ *$/.test(before))
+			{
+				if (indent.length === 0) return; // the default newline
 
+				e.preventDefault();
+				e.stopPropagation();
+				this.text_area_replace(start, end, '\n' + indent);
+				return;
+			}
+
+			// After '{': the new line is one level deeper. Right before a
+			// '}', as in "{|}", the '}' moves to a line of its own.
 			e.preventDefault();
 			e.stopPropagation();
-			this.text_area_replace(start, end, '\n' + indent);
+			const closes = /^ *\}/.test(v.slice(end, line_end));
+			this.text_area_replace(start, end, '\n' + indent + INDENT + (closes ? '\n' + indent : ''));
+			if (closes)
+			{
+				const cursor = start + 1 + indent.length + INDENT.length;
+				ta.setSelectionRange(cursor, cursor);
+			}
 		}
 	}
 

@@ -47,7 +47,7 @@ New:
 - While a transition is redrawn, the original stays visible, faded, until the new one is finished. `Escape` puts the original back; before, `Escape` deleted a transition that was being redrawn.
 - While a transition is drawn, the wheel zooms and scrolls, and the view pans when the pointer reaches the edge of the drawing.
 - A Fit all button zooms and pans to show the whole drawing.
-- In the Label field, `Enter` applies the change. In the Text field, `Ctrl+Enter` applies it, `Tab` and `Shift+Tab` indent and unindent, and `Enter` keeps the line's indentation.
+- In the Label field, `Enter` applies the change. In the Text field, `Ctrl+Enter` applies it, `Tab` and `Shift+Tab` indent and unindent, and `Enter` keeps the line's indentation. After a `{`, the next line is indented one level more, and a `}` on an empty line moves back one level.
 - Open, Code gen, Save, Reset and Apply are icon buttons. Hovering over the file name shows its full path.
 - The bottom of the sidebar shows zhsm's version and links to the documentation.
 - The pointer shows when a mode is active, such as drawing or deleting a transition.

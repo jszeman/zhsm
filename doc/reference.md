@@ -23,7 +23,7 @@ The browser asks before you close or reload the page with unsaved changes.
 Clicking a state's header or a transition selects it, and the `Label` and `Text` fields show its title (or label) and text. `Apply` stores your changes in the drawing, `Reset` throws them away.
 
 - `Enter` in the `Label` field and `Ctrl+Enter` in the `Text` field do the same as `Apply`.
-- In the `Text` field, `Tab` indents (all selected lines, if there are several), `Shift+Tab` removes the indentation, and `Enter` keeps the indentation of the current line.
+- In the `Text` field, `Tab` indents (all selected lines, if there are several), `Shift+Tab` removes the indentation, and `Enter` keeps the indentation of the current line. After a line that ends with `{`, `Enter` indents one level more; a `}` typed on a line with only spaces removes one level.
 - Clicking a function or signal name in the drawing shows its note in the `Text` field. Notes are saved as you type; see [data.notes](ch3_ir_reference/ir_ref.md#datanotes).
 
 ### Keys and mouse
