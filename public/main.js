@@ -106,6 +106,9 @@ class App {
 		this.codegen_btn = document.querySelector('#btn-codegen');
 		this.codegen_btn.addEventListener('click', e => this.dispatch('CODE_GEN', e));
 
+		this.fit_btn = document.querySelector('#btn-fit');
+		this.fit_btn.addEventListener('click', () => this.gui.fit_all());
+
 		// Light or dark: the page head sets the saved choice or the system
 		// setting; the button switches and remembers it. Until a choice is
 		// saved, the theme follows the system setting.

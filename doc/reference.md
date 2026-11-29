@@ -13,6 +13,7 @@ This page collects the details the tutorial chapters only touch on: the editor's
 | Open (folder) | Opens a drawing (`.html`). It can also open a source file, such as `main.c`, if the [project settings](#project-settings) name a drawing for it: the editor then shows that drawing, and Save and Code gen work for the source file. |
 | Code gen (`</>`) | Saves the drawing, then runs the code generation jobs of the opened file. The result of each job appears in the messages panel. |
 | Save (floppy disk) | Saves the drawing. If no file is open yet, it asks where to save it first. |
+| Fit all (four corners) | Zooms and pans so the whole drawing fits in the window. |
 | Light/dark (moon or sun) | Switches between the light and the dark theme. Until you choose one, the editor follows the system setting. Saved drawings always use the light colors. |
 
 The browser asks before you close or reload the page with unsaved changes.

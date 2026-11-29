@@ -205,9 +205,10 @@ svg {
     margin-left: auto;
 }
 
-/* The theme button sits at the right end of the toolbar. It shows a moon
-   in the light theme (switch to dark) and a sun in the dark theme. */
-#btn-theme {
+/* Fit all and the theme button sit at the right end of the toolbar. The
+   theme button shows a moon in the light theme (switch to dark) and a sun
+   in the dark theme. */
+#btn-fit {
     margin-left: auto;
 }
 

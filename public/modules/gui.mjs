@@ -82,6 +82,48 @@ export class Gui {
 		this.set_transform();
 	}
 
+	// Zoom and pan so every state and transition fits in the window, with a
+	// small margin. The hidden top state spans the whole canvas, so it is left
+	// out. Returns false if there is nothing to fit.
+	fit_all()
+	{
+		let box = null;
+		const objs = [
+			...Object.entries(this.states).filter(([id]) => id !== '__top__').map(([, s]) => s.obj),
+			...Object.values(this.paths).map(p => p.obj),
+		];
+		for (const obj of objs)
+		{
+			const r = obj && obj.getBoundingClientRect();
+			if (!r || (r.width === 0 && r.height === 0)) continue;
+			box = box ? {
+				left: Math.min(box.left, r.left), top: Math.min(box.top, r.top),
+				right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom),
+			} : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+		}
+		if (!box) return false;
+
+		// The box in drawing units, from the current transform.
+		const ctm = this.drawing.getScreenCTM();
+		const x = (box.left - ctm.e) / ctm.a;
+		const y = (box.top - ctm.f) / ctm.d;
+		const w = Math.max((box.right - box.left) / ctm.a, 1);
+		const h = Math.max((box.bottom - box.top) / ctm.d, 1);
+
+		const view = this.svg.getBoundingClientRect();
+		const margin = 20; // pixels on each side
+		const s = Math.min((view.width - 2 * margin) / w, (view.height - 2 * margin) / h);
+		if (!(s > 0)) return false;
+
+		this.view.scale = s;
+		this.view.translate = [
+			(view.width - w * s) / 2 - x * s,
+			(view.height - h * s) / 2 - y * s,
+		];
+		this.set_transform();
+		return true;
+	}
+
 	pan_up()
 	{
 		this.view.translate[1] += this.pan_speed;
