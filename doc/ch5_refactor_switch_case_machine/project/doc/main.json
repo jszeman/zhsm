@@ -1,0 +1,550 @@
+{
+  "states": {
+    "__top__": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "state_0",
+          "target_title": "START",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "",
+      "children": [
+        "state_0",
+        "state_4",
+        "istate_0",
+        "state_5",
+        "state_6"
+      ],
+      "title": "__top__",
+      "type": "top",
+      "initial": "state_0"
+    },
+    "state_0": {
+      "signals": {
+        "INIT": {
+          "name": "INIT",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "state_1",
+              "target_title": "A",
+              "lca": "__top__",
+              "funcs": [
+                [
+                  "printf",
+                  "\"A\\n\""
+                ],
+                [
+                  "reset_counter",
+                  "self"
+                ]
+              ],
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "START",
+      "type": "normal",
+      "initial": "",
+      "num": 0,
+      "parent_title": "__top__"
+    },
+    "state_1": {
+      "signals": {
+        "SPACE": {
+          "name": "SPACE",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "state_2",
+              "target_title": "B",
+              "lca": "state_5",
+              "funcs": [
+                [
+                  "printf",
+                  "\"B\\n\""
+                ],
+                [
+                  "reset_counter",
+                  "self"
+                ]
+              ],
+              "target_type": "normal"
+            }
+          }
+        },
+        "TICK": {
+          "name": "TICK",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "",
+              "target_title": "",
+              "lca": "",
+              "funcs": [
+                [
+                  "counter_inc",
+                  "self"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "printf",
+              "\"A\\n\""
+            ],
+            [
+              "reset_counter",
+              "self"
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {
+        "after(self, 3)": {
+          "guard_func": "after",
+          "guard_param": "self, 3",
+          "guard_neg": false,
+          "extend_super": false,
+          "target": "state_4",
+          "target_title": "D",
+          "lca": "__top__",
+          "funcs": [
+            [
+              "printf",
+              "\"Timeout\\n\""
+            ],
+            [
+              "save_last_state",
+              "self"
+            ]
+          ],
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "A",
+      "type": "normal",
+      "initial": "",
+      "num": 1,
+      "parent_title": "__top__"
+    },
+    "state_2": {
+      "signals": {
+        "SPACE": {
+          "name": "SPACE",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "",
+              "target_title": "",
+              "lca": "",
+              "funcs": [
+                [
+                  "reset_counter",
+                  "self"
+                ]
+              ]
+            },
+            "double_space(self, 0.5)": {
+              "guard_func": "double_space",
+              "guard_param": "self, 0.5",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "state_3",
+              "target_title": "C",
+              "lca": "state_5",
+              "funcs": [
+                [
+                  "printf",
+                  "\"C\\n\""
+                ],
+                [
+                  "reset_counter",
+                  "self"
+                ]
+              ],
+              "target_type": "normal"
+            }
+          }
+        },
+        "TICK": {
+          "name": "TICK",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "",
+              "target_title": "",
+              "lca": "",
+              "funcs": [
+                [
+                  "counter_inc",
+                  "self"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "printf",
+              "\"B\\n\""
+            ],
+            [
+              "reset_counter",
+              "self"
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {
+        "after(self, 3)": {
+          "guard_func": "after",
+          "guard_param": "self, 3",
+          "guard_neg": false,
+          "extend_super": false,
+          "target": "state_4",
+          "target_title": "D",
+          "lca": "__top__",
+          "funcs": [
+            [
+              "printf",
+              "\"Timeout\\n\""
+            ],
+            [
+              "save_last_state",
+              "self"
+            ]
+          ],
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "B",
+      "type": "normal",
+      "initial": "",
+      "num": 2,
+      "parent_title": "__top__"
+    },
+    "state_3": {
+      "signals": {
+        "SPACE": {
+          "name": "SPACE",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "state_1",
+              "target_title": "A",
+              "lca": "state_5",
+              "funcs": [
+                [
+                  "printf",
+                  "\"A\\n\""
+                ],
+                [
+                  "reset_counter",
+                  "self"
+                ]
+              ],
+              "target_type": "normal"
+            }
+          }
+        },
+        "TICK": {
+          "name": "TICK",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "",
+              "target_title": "",
+              "lca": "",
+              "funcs": [
+                [
+                  "counter_inc",
+                  "self"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "printf",
+              "\"C\\n\""
+            ],
+            [
+              "reset_counter",
+              "self"
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {
+        "after(self, 3)": {
+          "guard_func": "after",
+          "guard_param": "self, 3",
+          "guard_neg": false,
+          "extend_super": false,
+          "target": "state_4",
+          "target_title": "D",
+          "lca": "__top__",
+          "funcs": [
+            [
+              "printf",
+              "\"Timeout\\n\""
+            ],
+            [
+              "save_last_state",
+              "self"
+            ]
+          ],
+          "target_type": "normal"
+        }
+      },
+      "parent": "__top__",
+      "children": [],
+      "title": "C",
+      "type": "normal",
+      "initial": "",
+      "num": 3,
+      "parent_title": "__top__"
+    },
+    "state_4": {
+      "signals": {
+        "ENTER": {
+          "name": "ENTER",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "state_6",
+              "target_title": "recall_last_state",
+              "lca": "__top__",
+              "funcs": [
+                [
+                  "printf",
+                  "\"Resume\\n\""
+                ],
+                [
+                  "reset_counter",
+                  "self"
+                ]
+              ],
+              "target_type": "call",
+              "target_params": "self"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "printf",
+              "\"Timeout\\n\""
+            ],
+            [
+              "save_last_state",
+              "self"
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "D",
+      "type": "normal",
+      "initial": "",
+      "num": 4,
+      "parent_title": "__top__"
+    },
+    "state_6": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "recall_last_state",
+      "type": "call",
+      "initial": "",
+      "params": "self",
+      "parent_title": "__top__"
+    }
+  },
+  "user_funcs": [],
+  "user_guards": [],
+  "user_signals": [
+    "ENTER",
+    "INIT",
+    "SPACE",
+    "TICK"
+  ],
+  "user_inc_funcs": [
+    "counter_inc",
+    "printf",
+    "reset_counter",
+    "save_last_state"
+  ],
+  "user_inc_guards": [
+    "after",
+    "double_space"
+  ],
+  "notes": {},
+  "template_params": {}
+}

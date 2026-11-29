@@ -1,0 +1,236 @@
+{
+  "states": {
+    "__top__": {
+      "signals": {},
+      "sys_signals": {
+        "entry": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [
+            [
+              "a_entry",
+              ""
+            ]
+          ],
+          "target": "state_0",
+          "target_title": "A",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "",
+      "children": [
+        "state_0",
+        "state_1",
+        "state_2",
+        "istate_0"
+      ],
+      "title": "__top__",
+      "type": "top",
+      "initial": "state_0"
+    },
+    "state_0": {
+      "signals": {
+        "SPACE": {
+          "name": "SPACE",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "state_1",
+              "target_title": "B",
+              "lca": "__top__",
+              "funcs": [
+                [
+                  "b_entry",
+                  ""
+                ]
+              ],
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "a_entry",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "A",
+      "type": "normal",
+      "initial": "",
+      "num": 0,
+      "parent_title": "__top__"
+    },
+    "state_1": {
+      "signals": {
+        "SPACE": {
+          "name": "SPACE",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "state_2",
+              "target_title": "C",
+              "lca": "__top__",
+              "funcs": [
+                [
+                  "c_entry",
+                  ""
+                ]
+              ],
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "b_entry",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "B",
+      "type": "normal",
+      "initial": "",
+      "num": 1,
+      "parent_title": "__top__"
+    },
+    "state_2": {
+      "signals": {
+        "SPACE": {
+          "name": "SPACE",
+          "guards": {
+            "": {
+              "guard_func": "",
+              "guard_param": "",
+              "guard_neg": false,
+              "extend_super": false,
+              "target": "state_0",
+              "target_title": "A",
+              "lca": "__top__",
+              "funcs": [
+                [
+                  "a_entry",
+                  ""
+                ]
+              ],
+              "target_type": "normal"
+            }
+          }
+        }
+      },
+      "sys_signals": {
+        "entry": {
+          "funcs": [
+            [
+              "c_entry",
+              ""
+            ]
+          ],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "exit": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        },
+        "init": {
+          "funcs": [],
+          "target": "",
+          "target_title": "",
+          "lca": ""
+        }
+      },
+      "guards": {},
+      "parent": "__top__",
+      "children": [],
+      "title": "C",
+      "type": "normal",
+      "initial": "",
+      "num": 2,
+      "parent_title": "__top__"
+    }
+  },
+  "user_funcs": [
+    "a_entry",
+    "b_entry",
+    "c_entry"
+  ],
+  "user_guards": [],
+  "user_signals": [
+    "SPACE"
+  ],
+  "user_inc_funcs": [],
+  "user_inc_guards": [],
+  "notes": {
+    "sig_0": "Signal 0",
+    "guard": "Guard function",
+    "func": "Event handler function"
+  },
+  "template_params": {
+    "class_name": "MyStateMachine"
+  }
+}
