@@ -25,6 +25,7 @@ export class Model {
 		// Drawings saved by older versions may list connectors on the wrong
 		// state (see repair_connectors).
 		this.repair_connectors();
+		this.shrink_top();
 
 		this.clear_changes();
 		this.save_state(null);
@@ -50,6 +51,32 @@ export class Model {
 	// each. An older bug left a redrawn transition's end listed on its old
 	// state too, and deleting the transition then left a dangling entry that
 	// made every later drag of that state fail. Returns the number of fixes.
+	// Old drawings have a __top__ state about 2e8 units wide, which shows a
+	// rendering artifact when zoomed out. Give it the size new drawings
+	// get, as long as every state fits inside it. Saving keeps the change.
+	shrink_top()
+	{
+		const POS = [-10000, -10000];
+		const SIZE = [20000, 20000];
+		const states = this.data.states || {};
+		const top = states['__top__'];
+		if (!top || !Array.isArray(top.size)) return false;
+		if ((top.size[0] <= SIZE[0]) && (top.size[1] <= SIZE[1])) return false;
+
+		for (const [id, s] of Object.entries(states))
+		{
+			if (id === '__top__') continue;
+			const [x, y] = s.pos;
+			const [w, h] = s.size;
+			if ((x < POS[0]) || (y < POS[1]) || (x + w > POS[0] + SIZE[0]) || (y + h > POS[1] + SIZE[1]))
+				return false;
+		}
+
+		top.pos = [...POS];
+		top.size = [...SIZE];
+		return true;
+	}
+
 	repair_connectors()
 	{
 		let fixes = 0;
