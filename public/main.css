@@ -185,6 +185,25 @@ svg {
     stroke-linejoin: round;
 }
 
+/* Reset and Apply next to the Label and Text titles, at the right. The
+   bottom margin puts their lower edge on the title's baseline, so both keep
+   the same gap to the field below. */
+.icon-button-small {
+    width: 1.8em;
+    height: 1.8em;
+    margin-left: 0.3em;
+    margin-bottom: 0.3em;
+}
+
+.icon-button-small svg {
+    width: 1.1em;
+    height: 1.1em;
+}
+
+.row-buttons-start {
+    margin-left: auto;
+}
+
 /* The theme button sits at the right end of the toolbar. It shows a moon
    in the light theme (switch to dark) and a sun in the dark theme. */
 #btn-theme {
@@ -208,7 +227,7 @@ svg {
 .row {
     display: flex;
     flex-direction: row;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between
 }
 
