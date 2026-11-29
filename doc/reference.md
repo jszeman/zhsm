@@ -127,10 +127,11 @@ Templates get the IR as `data`; [Chapter 3](ch3_ir_reference/ir_ref.md) describe
 ## Command line
 
 ```
-zhsm [serve] [--host HOST] [--port PORT] [--public DIR]
+zhsm
+zhsm serve [--host HOST] [--port PORT] [--public DIR]
 ```
 
-Starts the editor (the default command). It listens on 127.0.0.1:8080 unless `--host` and `--port` say otherwise. `--public DIR` serves the editor's files from `DIR` instead of the built-in copy, which is useful when working on the editor itself.
+Starts the editor; `zhsm` alone is the same as `zhsm serve`. The options only work after `serve`. The editor listens on 127.0.0.1:8080 unless `--host` and `--port` say otherwise. `--public DIR` serves the editor's files from `DIR` instead of the built-in copy, which is useful when working on the editor itself.
 
 ```
 zhsm gen [--dump-ir] FILE...

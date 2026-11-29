@@ -1,7 +1,7 @@
 /* Light and dark themes. <html data-theme="dark"> switches to dark (see the
-   theme button in main.js). The light values are the original look. The
-   drawing's dark colors are set here too, not in drawing.css, so a saved
-   drawing page stays light. */
+   theme button in main.js). drawing.css uses the drawing's variables; its
+   fallback values must match the light ones here, because a saved drawing
+   page has only drawing.css. */
 :root {
     --bg: white;
     --sidebar: white;
@@ -16,6 +16,21 @@
     --handle: #aaa;
     --handle-hover: #999;
     --handle-text: rgb(20, 20, 126);
+
+    /* The drawing */
+    --canvas: white;
+    --state-outline: black;
+    --state-header: rgb(211, 102, 1);
+    --state-header-opacity: 0.1;
+    --state-separator: grey;
+    --resize-handle: white;
+    --initial-state: black;
+    --drawing-text: black;
+    --function-hover: blue;
+    --line: steelblue;
+    --hover: deepskyblue;
+    --selected: rgb(23, 197, 66);
+    --deleting: red;
 }
 
 :root[data-theme="dark"] {
@@ -34,11 +49,17 @@
     --handle-hover: #4a5262;
     --handle-text: #d7dce4;
 
-    --canvas: #16191f;
+    /* The drawing */
+    --canvas: #191919;
     --state-outline: #8b96a8;
-    --state-header: rgb(214, 124, 40);
-    --line: #5fa8f0;
+    --state-header: #998682;
+    --state-header-opacity: 0.2;
+    --state-separator: #454d5a;
+    --resize-handle: #d7dce4;
+    --initial-state: #d7dce4;
+    --drawing-text: #fff7e8;
     --function-hover: #79b8ff;
+    --line: #1a7fe2;
 }
 
 html, body {
@@ -49,51 +70,8 @@ html, body {
     color: var(--text);
 }
 
-/* The drawing in the dark theme. These come before the error marks below,
-   which must win over them. */
-:root[data-theme="dark"] .main svg {
+.main svg {
     background-color: var(--canvas);
-}
-
-:root[data-theme="dark"] .state_body {
-    stroke: var(--state-outline);
-}
-
-:root[data-theme="dark"] .state_drag_handle {
-    fill: var(--state-header);
-    opacity: 0.2;
-}
-
-:root[data-theme="dark"] .state_separator,
-:root[data-theme="dark"] .state_resize_mark {
-    stroke: var(--border-strong);
-}
-
-:root[data-theme="dark"] .state_resize_handle {
-    fill: var(--text);
-}
-
-:root[data-theme="dark"] .initial_state {
-    fill: var(--text);
-}
-
-:root[data-theme="dark"] .state_title,
-:root[data-theme="dark"] .state_text,
-:root[data-theme="dark"] .transition_label,
-:root[data-theme="dark"] .function {
-    fill: var(--text);
-}
-
-:root[data-theme="dark"] .function:hover {
-    fill: var(--function-hover);
-}
-
-:root[data-theme="dark"] .transition_line {
-    stroke: var(--line);
-}
-
-:root[data-theme="dark"] .transition_arrow {
-    fill: var(--line);
 }
 
 .wrapper {

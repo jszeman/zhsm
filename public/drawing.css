@@ -1,12 +1,16 @@
+/* The drawing's colors come from the variables in main.css, so both themes
+   can be changed in one place. A saved drawing page embeds this file without
+   main.css, so it uses the fallback values, which are the light theme's. */
+
 .state_body {
-    stroke: black;
+    stroke: var(--state-outline, black);
     stroke-width: 0.2;
     fill: none;
     rx: 0.5px;
 }
 
 .state_border {
-    stroke: deepskyblue; 
+    stroke: var(--hover, deepskyblue);
     stroke-width: 0.8;
     fill: none;
     rx: 0.5px;
@@ -18,24 +22,24 @@
 }
 
 .state_border_highlight {
-    stroke: rgb(23, 197, 66);
+    stroke: var(--selected, rgb(23, 197, 66));
     opacity: 0.4;
 }
 
 .initial_state {
     stroke: none;
     stroke-width: 0.4;
-    fill: black;
+    fill: var(--initial-state, black);
     r: 0.7px;
 }
 
 .initial_state:hover {
-    stroke: deepskyblue;
+    stroke: var(--hover, deepskyblue);
     stroke-width: 0.5px;
 }
 
 .state_border_deleting {
-    stroke: red; 
+    stroke: var(--deleting, red);
     stroke-width: 0.8;
     fill: none;
     rx: 0.5px;
@@ -43,7 +47,7 @@
 }
 
 .transition_handle {
-    stroke: deepskyblue; 
+    stroke: var(--hover, deepskyblue);
     stroke-width: 0.8;
     fill: none;
     rx: 0.5px;
@@ -56,7 +60,7 @@
 }
 
 .transition_handle_deleting {
-    stroke: red;
+    stroke: var(--deleting, red);
     stroke-width: 0.8;
     fill: none;
     rx: 0.5px;
@@ -74,7 +78,7 @@
 }
 
 .transition_handle_highlight_edit {
-    stroke: rgb(23, 197, 66);
+    stroke: var(--selected, rgb(23, 197, 66));
     opacity: 0.4;
     cursor: grab;
 }
@@ -85,34 +89,37 @@
 }
 
 .state_separator {
-    stroke: grey;
+    stroke: var(--state-separator, grey);
     stroke-width: 0.1;
     shape-rendering: crispEdges;
 }
 
 .state_resize_mark {
-    stroke: grey;
+    stroke: var(--state-separator, grey);
     stroke-width: 0.1;
 }
 
 .state_title {
     font: bold 0.08em arial,helvetica,sans-serif;
+    fill: var(--drawing-text, black);
 }
 
 .state_text {
     font: normal 0.08em arial,helvetica,sans-serif;
+    fill: var(--drawing-text, black);
 }
 
 .transition_label {
     font: normal 0.07em arial,helvetica,sans-serif;
+    fill: var(--drawing-text, black);
 }
 
 .function {
-    fill: black;
+    fill: var(--drawing-text, black);
 }
 
 .function:hover {
-    fill: blue;
+    fill: var(--function-hover, blue);
 }
 
 .transition_label:hover {
@@ -120,15 +127,15 @@
 }
 
 .state_drag_handle {
-    fill: rgb(211, 102, 1);
-    opacity: 0.1;
+    fill: var(--state-header, rgb(211, 102, 1));
+    opacity: var(--state-header-opacity, 0.1);
     stroke: none;
     rx: 0.5px;
     cursor: move;
 }
 
 .state_resize_handle {
-    fill: white;
+    fill: var(--resize-handle, white);
     opacity: 0.0;
     stroke: none;
     r: 0.5px;
@@ -137,12 +144,12 @@
 
 .transition_line {
     fill: none;
-    stroke: steelblue;
+    stroke: var(--line, steelblue);
     stroke-width: 0.2;
 }
 
 .transition_arrow {
-    fill: steelblue;
+    fill: var(--line, steelblue);
     stroke: none;
     stroke-width: 0.0;
 }

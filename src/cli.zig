@@ -8,7 +8,7 @@ const Allocator = std.mem.Allocator;
 
 pub const usage =
     \\Usage:
-    \\  zhsm [serve] [--host HOST] [--port PORT] [--public DIR]
+    \\  zhsm [serve [--host HOST] [--port PORT] [--public DIR]]
     \\      Serve the state machine editor (default: 127.0.0.1:8080). The
     \\      editor is built in; --public serves it from DIR instead.
     \\  zhsm gen [--dump-ir] FILE...
