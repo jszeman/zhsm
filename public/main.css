@@ -1,9 +1,99 @@
+/* Light and dark themes. <html data-theme="dark"> switches to dark (see the
+   theme button in main.js). The light values are the original look. The
+   drawing's dark colors are set here too, not in drawing.css, so a saved
+   drawing page stays light. */
+:root {
+    --bg: white;
+    --sidebar: white;
+    --text: black;
+    --muted: #555;
+    --border: #ddd;
+    --border-strong: #aaa;
+    --sidebar-selected: rgba(23, 197, 67, 0.1);
+    --button: steelblue;
+    --button-hover: rgb(44, 118, 179);
+    --button-text: white;
+    --handle: #aaa;
+    --handle-hover: #999;
+    --handle-text: rgb(20, 20, 126);
+}
 
+:root[data-theme="dark"] {
+    color-scheme: dark; /* native inputs and scrollbars */
+    --bg: #16191f;
+    --sidebar: #1c2028;
+    --text: #d7dce4;
+    --muted: #8b93a1;
+    --border: #2c323c;
+    --border-strong: #454d5a;
+    --sidebar-selected: rgba(46, 160, 67, 0.14);
+    --button: #35618c;
+    --button-hover: #4176a8;
+    --button-text: #eef2f7;
+    --handle: #3a414d;
+    --handle-hover: #4a5262;
+    --handle-text: #d7dce4;
+
+    --canvas: #16191f;
+    --state-outline: #8b96a8;
+    --state-header: rgb(214, 124, 40);
+    --line: #5fa8f0;
+    --function-hover: #79b8ff;
+}
 
 html, body {
     width: 100%;
     height: 100%;
     margin: 0px;
+    background-color: var(--bg);
+    color: var(--text);
+}
+
+/* The drawing in the dark theme. These come before the error marks below,
+   which must win over them. */
+:root[data-theme="dark"] .main svg {
+    background-color: var(--canvas);
+}
+
+:root[data-theme="dark"] .state_body {
+    stroke: var(--state-outline);
+}
+
+:root[data-theme="dark"] .state_drag_handle {
+    fill: var(--state-header);
+    opacity: 0.2;
+}
+
+:root[data-theme="dark"] .state_separator,
+:root[data-theme="dark"] .state_resize_mark {
+    stroke: var(--border-strong);
+}
+
+:root[data-theme="dark"] .state_resize_handle {
+    fill: var(--text);
+}
+
+:root[data-theme="dark"] .initial_state {
+    fill: var(--text);
+}
+
+:root[data-theme="dark"] .state_title,
+:root[data-theme="dark"] .state_text,
+:root[data-theme="dark"] .transition_label,
+:root[data-theme="dark"] .function {
+    fill: var(--text);
+}
+
+:root[data-theme="dark"] .function:hover {
+    fill: var(--function-hover);
+}
+
+:root[data-theme="dark"] .transition_line {
+    stroke: var(--line);
+}
+
+:root[data-theme="dark"] .transition_arrow {
+    fill: var(--line);
 }
 
 .wrapper {
@@ -27,6 +117,7 @@ svg {
 }
 
 #sidebar {
+    background-color: var(--sidebar);
     padding: 0.2em;
     padding-top: 8px;
     flex: 0 0 250px;
@@ -35,7 +126,7 @@ svg {
 }
 
 #sidebar-handle {
-    border-left: 1px solid #ddd;
+    border-left: 1px solid var(--border);
     width: 10px;
     height: 100%;
     display: flex;
@@ -45,15 +136,15 @@ svg {
 }
 
 #sidebar-handle:hover {
-    border-left: 1px solid #aaa;
+    border-left: 1px solid var(--border-strong);
 }
 
 #sidebar-handle-text {
     border-radius: 0 4px 4px 0;
     height: 4em;
     width: 12px;
-    background-color: #aaa;
-    color: rgb(20, 20, 126);
+    background-color: var(--handle);
+    color: var(--handle-text);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -62,7 +153,7 @@ svg {
 }
 
 #sidebar-handle-text:hover {
-    background-color: #999;
+    background-color: var(--handle-hover);
 }
 
 .props {
@@ -91,8 +182,8 @@ svg {
 }
 
 .icon-button {
-    background-color: steelblue;
-    color: white;
+    background-color: var(--button);
+    color: var(--button-text);
     border-radius: 0.2em;
     width: 2.2em;
     height: 2.2em;
@@ -102,7 +193,7 @@ svg {
 }
 
 .icon-button:hover {
-    background-color: rgb(44, 118, 179);
+    background-color: var(--button-hover);
     cursor: default;
 }
 
@@ -114,6 +205,26 @@ svg {
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+}
+
+/* The theme button sits at the right end of the toolbar. It shows a moon
+   in the light theme (switch to dark) and a sun in the dark theme. */
+#btn-theme {
+    margin-left: auto;
+}
+
+#btn-theme .icon-sun,
+:root[data-theme="dark"] #btn-theme .icon-moon {
+    display: none;
+}
+
+:root[data-theme="dark"] #btn-theme .icon-sun {
+    display: block;
+}
+
+/* While a state or transition is being edited in the sidebar. */
+#sidebar.sidebar-selected {
+    background-color: var(--sidebar-selected);
 }
 
 .row {
@@ -128,8 +239,8 @@ svg {
 }
 
 .button-inline {
-    background-color: steelblue;
-    color: white;
+    background-color: var(--button);
+    color: var(--button-text);
     padding: 0.3em;
     border-radius: 0.2em;
     width: fit-content;
@@ -138,7 +249,7 @@ svg {
 }
 
 .button-inline:hover {
-    background-color: rgb(44, 118, 179);
+    background-color: var(--button-hover);
     cursor: default;
 }
 
@@ -148,7 +259,7 @@ table {
 }
 
 th, td {
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1px solid var(--border);
 }
 
 tr th:first-child {padding-left:0px;}

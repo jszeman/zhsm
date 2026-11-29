@@ -6,6 +6,7 @@ import { state_machine } from './data.js';
 // One indentation step in the sidebar's Text area.
 const INDENT = '    ';
 const INDENT_PREFIX = /^ {1,4}/;
+const THEME_KEY = 'zhsm.theme'; // also read by the script in index.html
 
 
 class App {
@@ -104,6 +105,22 @@ class App {
 
 		this.codegen_btn = document.querySelector('#btn-codegen');
 		this.codegen_btn.addEventListener('click', e => this.dispatch('CODE_GEN', e));
+
+		// Light or dark: the page head sets the saved choice or the system
+		// setting; the button switches and remembers it. Until a choice is
+		// saved, the theme follows the system setting.
+		this.theme_btn = document.querySelector('#btn-theme');
+		this.theme_btn.addEventListener('click', () => {
+			const theme = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
+			document.documentElement.dataset.theme = theme;
+			localStorage.setItem(THEME_KEY, theme);
+		});
+		matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+			if (!localStorage.getItem(THEME_KEY))
+			{
+				document.documentElement.dataset.theme = e.matches ? 'dark' : 'light';
+			}
+		});
 
 		this.body.addEventListener('mousemove', event => {
 			this.mouse_pos = this.gui.get_absolute_pos(event);
@@ -963,12 +980,12 @@ class App {
 		if (obj_type === 'state')
 		{
 			this.highlight_state(obj_id);
-			this.sidebar.style.background = 'rgba(23, 197, 67, 0.1)';
+			this.sidebar.classList.add('sidebar-selected');
 		}
 		else if (obj_type === 'transition')
 		{
 			this.gui.paths[obj_id].add_handle_class('transition_handle_highlight_edit');
-			this.sidebar.style.background = 'rgba(23, 197, 67, 0.1)';
+			this.sidebar.classList.add('sidebar-selected');
 		}
 	}
 
@@ -985,7 +1002,7 @@ class App {
 			this.gui.paths[obj_id].remove_handle_class('transition_handle_highlight_edit');
 		}
 		
-		this.sidebar.style.background = 'white';
+		this.sidebar.classList.remove('sidebar-selected');
 	}
 
 	reset_title()
