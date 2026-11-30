@@ -43,7 +43,7 @@ Start the editor:
 zhsm
 ```
 
-Then open http://127.0.0.1:8080 in a browser. The page starts with a simple state machine already in it. `zhsm --port 9000` uses another port, and `zhsm --help` lists all options.
+It opens the editor in a window of its own (Chrome or Edge in app mode) and keeps running in the console until you stop it with `Ctrl+C`. Starting `zhsm` again opens another editor window on the running one. The page starts with a simple state machine already in it. `zhsm --port 9000` uses another port, `zhsm --server-only` opens no window (open http://127.0.0.1:27182 in a browser yourself), and `zhsm --help` lists all options.
 
 Code can also be generated without the editor, for example in a build script:
 

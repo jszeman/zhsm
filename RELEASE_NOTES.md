@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `zhsm` opens the editor in a window of its own again, like the Python version: Chrome or Edge in app mode, or a tab of the default browser if neither is installed. Unlike the Python version, closing the window doesn't stop zhsm; stop it with `Ctrl+C` in its console. `--server-only` (`-s`) opens no window.
+- Starting zhsm while another zhsm serves on the port opens another editor window on the running one instead of failing, so each drawing can have its own window and taskbar button.
+- The `serve` options work without `serve` (`zhsm --port 8081`).
+- The editor's default port is 27182 instead of 8080, which other development servers often use. Since zhsm opens the editor itself, the address rarely needs typing; `--port` still chooses another one.
 - Drawings made with older versions have a `__top__` state about 200 million units wide, which shows an artifact in the top left corner when zoomed out. The editor now shrinks it to the size new drawings get (20000 × 20000) when such a drawing is opened, unless a state lies outside that area, and saving keeps the change. The drawings in the documentation are fixed.
 
 ## 0.0.1 (2026-11-29)

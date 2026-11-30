@@ -8,9 +8,12 @@ const Allocator = std.mem.Allocator;
 
 pub const usage =
     \\Usage:
-    \\  zhsm [serve [--host HOST] [--port PORT] [--public DIR]]
-    \\      Serve the state machine editor (default: 127.0.0.1:8080). The
-    \\      editor is built in; --public serves it from DIR instead.
+    \\  zhsm [serve] [--host HOST] [--port PORT] [--public DIR] [-s | --server-only]
+    \\      Serve the state machine editor (default: 127.0.0.1:27182) and open
+    \\      it in a browser window (Chrome or Edge app mode). If zhsm already
+    \\      serves on the port, only open another window there. --server-only
+    \\      opens no window. The editor is built in; --public serves it from
+    \\      DIR instead.
     \\  zhsm gen [--dump-ir] FILE...
     \\      Run the code generation jobs of each FILE (.h, .c or .html) as
     \\      defined in .chsm/<name>.json or .chsm/settings.json.
@@ -22,9 +25,11 @@ pub const usage =
 
 pub const Serve = struct {
     host: []const u8 = "127.0.0.1",
-    port: u16 = 8080,
+    port: u16 = 27182,
     /// Serve the editor from this directory instead of the embedded files.
     public_dir: ?[]const u8 = null,
+    /// Open the editor in a browser window (not with --server-only).
+    open_browser: bool = true,
 };
 
 pub const Gen = struct {
@@ -48,12 +53,20 @@ pub fn parse(gpa: Allocator, args: []const []const u8, msg: *[]const u8) !Comman
     const first = args[0];
     if (eql(first, "-h") or eql(first, "--help") or eql(first, "help")) return .help;
 
-    if (eql(first, "serve") or eql(first, "-s") or eql(first, "--server-only")) {
+    // "serve" may be left out before its options.
+    const serve_options = [_][]const u8{ "--host", "--port", "--public", "-s", "--server-only" };
+    const serve_command = eql(first, "serve");
+    const serve_option = for (serve_options) |o| {
+        if (eql(first, o)) break true;
+    } else false;
+    if (serve_command or serve_option) {
         var serve: Serve = .{};
-        var i: usize = 1;
+        var i: usize = @intFromBool(serve_command);
         while (i < args.len) : (i += 1) {
             const arg = args[i];
-            if (eql(arg, "--host")) {
+            if (eql(arg, "-s") or eql(arg, "--server-only")) {
+                serve.open_browser = false;
+            } else if (eql(arg, "--host")) {
                 serve.host = try value(args, &i, msg);
             } else if (eql(arg, "--public")) {
                 serve.public_dir = try value(args, &i, msg);
@@ -164,6 +177,7 @@ fn expectParse(expected: Command, args: []const []const u8) !void {
             try testing.expectEqualStrings(s.host, cmd.serve.host);
             try testing.expectEqual(s.port, cmd.serve.port);
             try testing.expectEqualDeep(s.public_dir, cmd.serve.public_dir);
+            try testing.expectEqual(s.open_browser, cmd.serve.open_browser);
         },
         .gen => |g| {
             try testing.expectEqual(g.dump_ir, cmd.gen.dump_ir);
@@ -185,7 +199,9 @@ fn expectUsageError(args: []const []const u8, expected_msg: []const u8) !void {
 test "cli: parse" {
     try expectParse(.{ .serve = .{} }, &.{});
     try expectParse(.{ .serve = .{ .host = "0.0.0.0", .port = 9000 } }, &.{ "serve", "--host", "0.0.0.0", "--port", "9000" });
-    try expectParse(.{ .serve = .{} }, &.{"-s"});
+    try expectParse(.{ .serve = .{ .open_browser = false } }, &.{"-s"});
+    try expectParse(.{ .serve = .{ .open_browser = false } }, &.{ "serve", "--server-only" });
+    try expectParse(.{ .serve = .{ .port = 8081, .open_browser = false } }, &.{ "--port", "8081", "-s" });
     try expectParse(.{ .serve = .{ .public_dir = "web" } }, &.{ "serve", "--public", "web" });
     try expectParse(.help, &.{"--help"});
     try expectParse(.{ .gen = .{ .files = &.{ "a.h", "b.html" } } }, &.{ "gen", "a.h", "b.html" });

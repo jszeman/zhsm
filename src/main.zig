@@ -6,6 +6,7 @@ const log = std.log.scoped(.server);
 const ui = @import("ui.zig");
 const project = @import("project.zig");
 const cli = @import("cli.zig");
+const browser = @import("browser.zig");
 /// The editor's web frontend (public/), embedded by build.zig.
 const public_files = @import("public_files");
 /// The package version (build.zig.zon), passed in by build.zig.
@@ -66,17 +67,22 @@ fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !void {
     // page could save through either of them. On Windows, std (Zig 0.16)
     // binds listening sockets in a shared mode, so listen() succeeds even
     // when the port is taken; check the port with Winsock first.
-    if (builtin.os.tag == .windows and windowsPortTaken(addr)) portInUse(options);
+    if (builtin.os.tag == .windows and windowsPortTaken(addr)) portInUse(io, gpa, options);
 
     // On POSIX, SO_REUSEADDR only lets a restart bind while old connections
     // linger in TIME_WAIT; it doesn't let two servers share the port.
     var server = addr.listen(io, .{ .reuse_address = builtin.os.tag != .windows }) catch |err| switch (err) {
-        error.AddressInUse => portInUse(options),
+        error.AddressInUse => portInUse(io, gpa, options),
         else => return err,
     };
     defer server.deinit(io);
 
     log.info("zhsm {s}: serving {s} on http://{s}:{d}", .{ version, options.public_dir orelse "the built-in editor", options.host, options.port });
+    if (options.open_browser) {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        browser.open(io, arena.allocator(), try editorUrl(arena.allocator(), options));
+    }
 
     // Each connection is handled as its own async task so multiple
     // clients can be served concurrently.
@@ -92,32 +98,39 @@ fn serve(io: Io, gpa: std.mem.Allocator, options: cli.Serve) !void {
     }
 }
 
+/// The Winsock functions that std (Zig 0.16) has no wrapper for.
+const ws = struct {
+    const SOCKET = usize;
+    const INVALID_SOCKET: SOCKET = ~@as(SOCKET, 0);
+    const AF_INET = 2;
+    const SOCK_STREAM = 1;
+    const IPPROTO_TCP = 6;
+    const SOL_SOCKET = 0xffff;
+    const SO_EXCLUSIVEADDRUSE: i32 = ~@as(i32, 4);
+    const SO_SNDTIMEO = 0x1005;
+    const SO_RCVTIMEO = 0x1006;
+    const WSAEADDRINUSE = 10048;
+    const sockaddr_in = extern struct {
+        family: u16 = AF_INET,
+        port: u16, // big-endian
+        addr: [4]u8,
+        zero: [8]u8 = @splat(0),
+    };
+    extern "ws2_32" fn WSAStartup(requested: u16, data: *[512]u8) callconv(.winapi) i32;
+    extern "ws2_32" fn socket(af: i32, kind: i32, protocol: i32) callconv(.winapi) SOCKET;
+    extern "ws2_32" fn setsockopt(s: SOCKET, level: i32, name: i32, value: *const anyopaque, len: i32) callconv(.winapi) i32;
+    extern "ws2_32" fn bind(s: SOCKET, name: *const sockaddr_in, len: i32) callconv(.winapi) i32;
+    extern "ws2_32" fn closesocket(s: SOCKET) callconv(.winapi) i32;
+    extern "ws2_32" fn WSAGetLastError() callconv(.winapi) i32;
+    extern "ws2_32" fn connect(s: SOCKET, name: *const sockaddr_in, len: i32) callconv(.winapi) i32;
+    extern "ws2_32" fn send(s: SOCKET, buf: [*]const u8, len: i32, flags: i32) callconv(.winapi) i32;
+    extern "ws2_32" fn recv(s: SOCKET, buf: [*]u8, len: i32, flags: i32) callconv(.winapi) i32;
+};
+
 /// Whether something on this computer already has the port of `addr`: an
 /// exclusive bind (SO_EXCLUSIVEADDRUSE) fails then, even against a socket
 /// bound in std's shared mode. The probe socket is closed right away.
 fn windowsPortTaken(addr: Io.net.IpAddress) bool {
-    const ws = struct {
-        const SOCKET = usize;
-        const INVALID_SOCKET: SOCKET = ~@as(SOCKET, 0);
-        const AF_INET = 2;
-        const SOCK_STREAM = 1;
-        const IPPROTO_TCP = 6;
-        const SOL_SOCKET = 0xffff;
-        const SO_EXCLUSIVEADDRUSE: i32 = ~@as(i32, 4);
-        const WSAEADDRINUSE = 10048;
-        const sockaddr_in = extern struct {
-            family: u16 = AF_INET,
-            port: u16, // big-endian
-            addr: [4]u8,
-            zero: [8]u8 = @splat(0),
-        };
-        extern "ws2_32" fn WSAStartup(version: u16, data: *[512]u8) callconv(.winapi) i32;
-        extern "ws2_32" fn socket(af: i32, kind: i32, protocol: i32) callconv(.winapi) SOCKET;
-        extern "ws2_32" fn setsockopt(s: SOCKET, level: i32, name: i32, value: *const anyopaque, len: i32) callconv(.winapi) i32;
-        extern "ws2_32" fn bind(s: SOCKET, name: *const sockaddr_in, len: i32) callconv(.winapi) i32;
-        extern "ws2_32" fn closesocket(s: SOCKET) callconv(.winapi) i32;
-        extern "ws2_32" fn WSAGetLastError() callconv(.winapi) i32;
-    };
     if (addr != .ip4) return false;
     var data: [512]u8 align(8) = undefined;
     if (ws.WSAStartup(0x0202, &data) != 0) return false;
@@ -134,10 +147,96 @@ fn windowsPortTaken(addr: Io.net.IpAddress) bool {
     return ws.WSAGetLastError() == ws.WSAEADDRINUSE;
 }
 
-fn portInUse(options: cli.Serve) noreturn {
-    log.err("port {d} is already in use; zhsm may be running already (open http://{s}:{d}), " ++
-        "or start this one with --port", .{ options.port, options.host, options.port });
+/// The editor's address for a browser on this computer.
+fn editorUrl(arena: std.mem.Allocator, options: cli.Serve) ![]const u8 {
+    return std.fmt.allocPrint(arena, "http://{s}:{d}/", .{ localHost(options), options.port });
+}
+
+/// The address to reach the server from this computer: a server listening
+/// on all interfaces (0.0.0.0) is reached on the loopback address.
+fn localHost(options: cli.Serve) []const u8 {
+    return if (std.mem.eql(u8, options.host, "0.0.0.0")) "127.0.0.1" else options.host;
+}
+
+/// The port is taken. If a zhsm is serving on it, open another editor
+/// window on that one (unless --server-only) and exit; otherwise fail.
+fn portInUse(io: Io, gpa: std.mem.Allocator, options: cli.Serve) noreturn {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    const a = arena.allocator();
+    if (runningVersion(io, a, options)) |running| {
+        if (options.open_browser) {
+            log.info("zhsm {s} is already running on port {d}; opening another editor window", .{ running, options.port });
+            browser.open(io, a, editorUrl(a, options) catch std.process.exit(1));
+            std.process.exit(0);
+        }
+        log.err("zhsm {s} is already running on http://{s}:{d}; " ++
+            "start this one with another --port", .{ running, options.host, options.port });
+        std.process.exit(1);
+    }
+    log.err("port {d} is already in use by another program; start zhsm with another --port", .{options.port});
     std.process.exit(1);
+}
+
+/// The version of the zhsm serving on the port, or null if no zhsm
+/// answers there within a few seconds.
+fn runningVersion(io: Io, arena: std.mem.Allocator, options: cli.Serve) ?[]const u8 {
+    const host = localHost(options);
+    const request = std.fmt.allocPrint(arena, "GET /api/version HTTP/1.0\r\nHost: {s}:{d}\r\n\r\n", .{ host, options.port }) catch return null;
+    var buf: [1024]u8 = undefined;
+    const n = httpExchange(io, host, options.port, request, &buf) catch |err| {
+        log.debug("no zhsm on port {d}: {t}", .{ options.port, err });
+        return null;
+    };
+    // The body is {"version":"0.0.1"}.
+    const reply = buf[0..n];
+    if (!std.mem.startsWith(u8, reply, "HTTP/1.") or std.mem.indexOf(u8, reply, " 200 ") == null) return null;
+    const key = "{\"version\":\"";
+    const start = (std.mem.indexOf(u8, reply, key) orelse return null) + key.len;
+    const end = std.mem.indexOfScalarPos(u8, reply, start, '"') orelse return null;
+    return arena.dupe(u8, reply[start..end]) catch null;
+}
+
+/// Send `request` to host:port and read the reply into `buf` until the
+/// server closes the connection or `buf` is full. Returns the length read.
+fn httpExchange(io: Io, host: []const u8, port: u16, request: []const u8, buf: []u8) !usize {
+    const addr = try Io.net.IpAddress.parseIp4(host, port);
+    if (builtin.os.tag == .windows) {
+        // std's receive has no timeout on Windows (Zig 0.16), and a program
+        // that holds the port but never answers must not hang zhsm.
+        var data: [512]u8 align(8) = undefined;
+        if (ws.WSAStartup(0x0202, &data) != 0) return error.NetworkDown;
+        const s = ws.socket(ws.AF_INET, ws.SOCK_STREAM, ws.IPPROTO_TCP);
+        if (s == ws.INVALID_SOCKET) return error.NetworkDown;
+        defer _ = ws.closesocket(s);
+        const timeout_ms: u32 = 3000;
+        _ = ws.setsockopt(s, ws.SOL_SOCKET, ws.SO_RCVTIMEO, &timeout_ms, @sizeOf(u32));
+        _ = ws.setsockopt(s, ws.SOL_SOCKET, ws.SO_SNDTIMEO, &timeout_ms, @sizeOf(u32));
+        const sa: ws.sockaddr_in = .{ .port = std.mem.nativeToBig(u16, port), .addr = addr.ip4.bytes };
+        if (ws.connect(s, &sa, @sizeOf(ws.sockaddr_in)) != 0) return error.ConnectionRefused;
+        if (ws.send(s, request.ptr, @intCast(request.len), 0) != request.len) return error.WriteFailed;
+        var n: usize = 0;
+        while (n < buf.len) {
+            const got = ws.recv(s, buf[n..].ptr, @intCast(buf.len - n), 0);
+            if (got < 0) return error.ReadFailed;
+            if (got == 0) break;
+            n += @intCast(got);
+        }
+        return n;
+    }
+
+    const stream = try addr.connect(io, .{ .mode = .stream });
+    defer stream.close(io);
+    var wbuf: [256]u8 = undefined;
+    var writer = stream.writer(io, &wbuf);
+    try writer.interface.writeAll(request);
+    try writer.interface.flush();
+    var n: usize = 0;
+    while (n < buf.len) {
+        const msg = try stream.socket.receiveTimeout(io, buf[n..], .{ .duration = .{ .raw = .fromSeconds(3), .clock = .awake } });
+        if (msg.data.len == 0) break;
+        n += msg.data.len;
+    }
+    return n;
 }
 
 fn handleConnection(io: Io, gpa: std.mem.Allocator, public_dir: ?[]const u8, stream_in: Io.net.Stream) void {

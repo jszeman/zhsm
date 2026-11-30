@@ -49,7 +49,7 @@ The key parts to note are the `state_ten` and `event_ten` types, along with the 
 
 zhsm can only open `main.c` once the drawing it names exists, so the drawing comes first:
 
-1. Start **zhsm**, open http://127.0.0.1:8080, delete the default drawing (see [Chapter 2](../ch2_minimal_python_codegen/minimal_python_codegen.md#delete-the-default-drawing)), and click `Save`. Save the empty drawing as `doc/main.html`.
+1. Start **zhsm**, delete the default drawing (see [Chapter 2](../ch2_minimal_python_codegen/minimal_python_codegen.md#delete-the-default-drawing)), and click `Save`. Save the empty drawing as `doc/main.html`.
 2. Click `Open` and open `main.c` (on Windows, set the file type to *All files* first). The editor loads `doc/main.html`, and from now on `Save` and `Code gen` work for `main.c`.
 
 From the `state_ten` enum, we can identify five states: `START`, `A`, `B`, `C`, and `D`. Begin by creating these states in your diagram. Then, add an initial state and connect it to the `START` state. For now, you can remove the default empty event handlers.  

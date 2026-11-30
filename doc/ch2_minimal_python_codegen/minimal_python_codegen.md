@@ -11,7 +11,7 @@ If you’re not familiar with Python, no big deal. We’re keeping things simple
 ### Start the editor
 
 1. Run `zhsm` (see [Installation](../../README.md#installation) if you don't have it yet).
-2. Open http://127.0.0.1:8080 in a browser:
+2. The editor opens in a window of its own (or open http://127.0.0.1:27182 in a browser):
 
 ![zhsm editor](pic/t1.png)
 

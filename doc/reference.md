@@ -4,7 +4,7 @@ This page collects the details the tutorial chapters only touch on: the editor's
 
 ## The editor
 
-`zhsm` starts a local web server; open http://127.0.0.1:8080 in a browser to use the editor. The editor runs in the browser, but opening, saving and code generation happen in `zhsm`, on the computer it runs on.
+`zhsm` starts a local web server at http://127.0.0.1:27182 and opens the editor in a browser window. The editor runs in the browser, but opening, saving and code generation happen in `zhsm`, on the computer it runs on.
 
 ### Toolbar
 
@@ -129,10 +129,14 @@ Templates get the IR as `data`; [Chapter 3](ch3_ir_reference/ir_ref.md) describe
 
 ```
 zhsm
-zhsm serve [--host HOST] [--port PORT] [--public DIR]
+zhsm [serve] [--host HOST] [--port PORT] [--public DIR] [-s | --server-only]
 ```
 
-Starts the editor; `zhsm` alone is the same as `zhsm serve`. The options only work after `serve`. The editor listens on 127.0.0.1:8080 unless `--host` and `--port` say otherwise. `--public DIR` serves the editor's files from `DIR` instead of the built-in copy, which is useful when working on the editor itself. If the port is already in use, for example by another zhsm, it says so and exits; use `--port` to run a second editor.
+Starts the editor; `zhsm` alone is the same as `zhsm serve`, and `serve` may be left out before the options. The editor listens on 127.0.0.1:27182 unless `--host` and `--port` say otherwise. `--public DIR` serves the editor's files from `DIR` instead of the built-in copy, which is useful when working on the editor itself.
+
+zhsm opens the editor in Chrome's or Edge's app mode: a window of its own, without tabs or an address bar, with its own taskbar button. Without either browser, the editor opens in a tab of the default browser. The server keeps running in the console after the windows are closed; stop it with `Ctrl+C`. `-s` or `--server-only` opens no window; open the address in a browser yourself.
+
+If a zhsm already serves on the port, starting another one only opens another editor window on it and exits, so each drawing can have a window of its own. With `--server-only` it reports the running zhsm and exits instead. If another program has the port, zhsm says so and exits; use `--port` to choose another one.
 
 ```
 zhsm gen [--dump-ir] FILE...
