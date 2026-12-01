@@ -27,7 +27,7 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: mlugg/setup-zig@v2
         with:
@@ -36,8 +36,11 @@ jobs:
       - name: Test
         run: zig build test
 
+      # For any x86-64 CPU: by default Zig builds for the CPU it runs on,
+      # and a runner with a newer CPU (AVX-512) makes an exe that stops
+      # with "Illegal instruction" on older ones.
       - name: Build
-        run: zig build -Doptimize=ReleaseSafe
+        run: zig build -Doptimize=ReleaseSafe -Dcpu=baseline
 
       - name: Package
         shell: pwsh
@@ -47,7 +50,7 @@ jobs:
           Compress-Archive -Path zig-out/bin/zhsm.exe, LICENSE, RELEASE_NOTES.md -DestinationPath $zip
           "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: zhsm-windows-x86_64
           path: ${{ env.ZIP }}
@@ -59,11 +62,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: zhsm-windows-x86_64
+          path: .
 
       # The release text is the tag's section of RELEASE_NOTES.md ("## 0.0.1
       # ..." for v0.0.1), with its relative links pointing at the tagged files.
