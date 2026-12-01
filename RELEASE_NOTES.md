@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## 0.0.2 (2026-12-01)
 
 - `zhsm` opens the editor in a window of its own again, like the Python version: Chrome or Edge in app mode, or a tab of the default browser if neither is installed. Unlike the Python version, closing the window doesn't stop zhsm; stop it with `Ctrl+C` in its console. `--server-only` (`-s`) opens no window.
 - Starting zhsm while another zhsm serves on the port opens another editor window on the running one instead of failing, so each drawing can have its own window and taskbar button.
