@@ -18,15 +18,19 @@
             height: 100%;
         }
 
-        .state_body {
-    stroke: black;
+        /* The drawing's colors come from the variables in main.css, so both themes
+   can be changed in one place. A saved drawing page embeds this file without
+   main.css, so it uses the fallback values, which are the light theme's. */
+
+.state_body {
+    stroke: var(--state-outline, black);
     stroke-width: 0.2;
     fill: none;
     rx: 0.5px;
 }
 
 .state_border {
-    stroke: deepskyblue; 
+    stroke: var(--hover, deepskyblue);
     stroke-width: 0.8;
     fill: none;
     rx: 0.5px;
@@ -38,24 +42,24 @@
 }
 
 .state_border_highlight {
-    stroke: rgb(23, 197, 66);
+    stroke: var(--selected, rgb(23, 197, 66));
     opacity: 0.4;
 }
 
 .initial_state {
     stroke: none;
     stroke-width: 0.4;
-    fill: black;
+    fill: var(--initial-state, black);
     r: 0.7px;
 }
 
 .initial_state:hover {
-    stroke: deepskyblue;
+    stroke: var(--hover, deepskyblue);
     stroke-width: 0.5px;
 }
 
 .state_border_deleting {
-    stroke: red; 
+    stroke: var(--deleting, red);
     stroke-width: 0.8;
     fill: none;
     rx: 0.5px;
@@ -63,7 +67,7 @@
 }
 
 .transition_handle {
-    stroke: deepskyblue; 
+    stroke: var(--hover, deepskyblue);
     stroke-width: 0.8;
     fill: none;
     rx: 0.5px;
@@ -76,7 +80,7 @@
 }
 
 .transition_handle_deleting {
-    stroke: red;
+    stroke: var(--deleting, red);
     stroke-width: 0.8;
     fill: none;
     rx: 0.5px;
@@ -94,7 +98,7 @@
 }
 
 .transition_handle_highlight_edit {
-    stroke: rgb(23, 197, 66);
+    stroke: var(--selected, rgb(23, 197, 66));
     opacity: 0.4;
     cursor: grab;
 }
@@ -105,34 +109,37 @@
 }
 
 .state_separator {
-    stroke: grey;
+    stroke: var(--state-separator, grey);
     stroke-width: 0.1;
     shape-rendering: crispEdges;
 }
 
 .state_resize_mark {
-    stroke: grey;
+    stroke: var(--state-separator, grey);
     stroke-width: 0.1;
 }
 
 .state_title {
     font: bold 0.08em arial,helvetica,sans-serif;
+    fill: var(--drawing-text, black);
 }
 
 .state_text {
     font: normal 0.08em arial,helvetica,sans-serif;
+    fill: var(--drawing-text, black);
 }
 
 .transition_label {
     font: normal 0.07em arial,helvetica,sans-serif;
+    fill: var(--drawing-text, black);
 }
 
 .function {
-    fill: black;
+    fill: var(--drawing-text, black);
 }
 
 .function:hover {
-    fill: blue;
+    fill: var(--function-hover, blue);
 }
 
 .transition_label:hover {
@@ -140,15 +147,15 @@
 }
 
 .state_drag_handle {
-    fill: rgb(211, 102, 1);
-    opacity: 0.1;
+    fill: var(--state-header, rgb(211, 102, 1));
+    opacity: var(--state-header-opacity, 0.1);
     stroke: none;
     rx: 0.5px;
     cursor: move;
 }
 
 .state_resize_handle {
-    fill: white;
+    fill: var(--resize-handle, white);
     opacity: 0.0;
     stroke: none;
     r: 0.5px;
@@ -157,12 +164,12 @@
 
 .transition_line {
     fill: none;
-    stroke: steelblue;
+    stroke: var(--line, steelblue);
     stroke-width: 0.2;
 }
 
 .transition_arrow {
-    fill: steelblue;
+    fill: var(--line, steelblue);
     stroke: none;
     stroke-width: 0.0;
 }
@@ -171,18 +178,18 @@
 <body>
     <main>
         
-			<svg height="100%" width="100%" style="cursor: auto;">
-				<g display="none">
-					<path id="arrow" d="M 0 0 L 0.9 -0.4 L 0.9 0.4 Z" class="arrow_template"></path>
-				</g>
-				<g id="drawing" transform="translate(-29, -28) scale(10.5, 10.5)"><g><path d="M 87 76 L 87 72 L 87 72 L 87 67" class="transition_line"></path><use href="#arrow" transform="translate(87 67) rotate(90) " class="transition_arrow" display="block"></use><text x="87.5" y="71.69999999999999" class="transition_label">[<tspan class="function">s6_guard()</tspan>]</text><path d="M 87 76 L 87 72 L 87 72 L 87 67" class="transition_handle"></path></g><g><path d="M 83 76 L 83 72 L 83 72 L 83 67" class="transition_line"></path><use href="#arrow" transform="translate(83 67) rotate(90) " class="transition_arrow" display="block"></use><text x="83.5" y="71.69999999999999" class="transition_label"><tspan class="function">A</tspan></text><path d="M 83 76 L 83 72 L 83 72 L 83 67" class="transition_handle"></path></g><g><path d="M 39 58 L 39 81 L 80 81" class="transition_line"></path><use href="#arrow" transform="translate(80 81) rotate(180) " class="transition_arrow" display="block"></use><text x="48" y="80.6" class="transition_label"><tspan class="function">N</tspan></text><path d="M 39 58 L 39 81 L 80 81" class="transition_handle"></path></g><g><path d="M 66 56 L 66 78 L 80 78" class="transition_line"></path><use href="#arrow" transform="translate(80 78) rotate(180) " class="transition_arrow" display="block"></use><text x="66.5" y="73.6" class="transition_label"><tspan class="function">N</tspan></text><path d="M 66 56 L 66 78 L 80 78" class="transition_handle"></path></g><g><path d="M 147 40 L 106 40 L 106 46" class="transition_line"></path><use href="#arrow" transform="translate(106 46) rotate(-90) " class="transition_arrow" display="block"></use><text x="124.5" y="39.6" class="transition_label"><tspan class="function">M</tspan></text><path d="M 147 40 L 106 40 L 106 46" class="transition_handle"></path></g><g><path d="M 109 46 L 109 43 L 147 43" class="transition_line"></path><use href="#arrow" transform="translate(147 43) rotate(180) " class="transition_arrow" display="block"></use><text x="111.5" y="42.6" class="transition_label"><tspan class="function">C</tspan>/ {<tspan class="function">s5_c_func1()</tspan>; <tspan class="function">s5_c_cfunc2()</tspan>;}</text><path d="M 109 46 L 109 43 L 147 43" class="transition_handle"></path></g><g><path d="M 112 30 L 123 30 L 123 30 L 134 30" class="transition_line"></path><use href="#arrow" transform="translate(134 30) rotate(180) " class="transition_arrow" display="block"></use><text x="114" y="29.6" class="transition_label"><tspan class="function">G<title>Comment for G</title></tspan> [<tspan class="function">s11_g_guard1<title>Comment for the s11_g_guard1 func.
+				<svg height="100%" width="100%" class="" style="cursor: auto;">
+					<g display="none">
+						<path id="arrow" d="M 0 0 L 0.9 -0.4 L 0.9 0.4 Z" class="arrow_template"></path>
+					</g>
+					<g id="drawing" transform="translate(-90.68506172547754, 92.23012475905806) scale(9.223755143789786, 9.223755143789786)"><g class=""><path d="M 160 42 L 160 40 L 160 40 L 160 37" class="transition_line"></path><use href="#arrow" transform="translate(160 37) rotate(90) " class="transition_arrow" display="block"></use><text x="160.5" y="39.7" class="transition_label">[<tspan class="function">not</tspan> <tspan class="function">s72_guard()</tspan>]/ <tspan class="function">s72_guard_func()</tspan></text><path d="M 160 42 L 160 40 L 160 40 L 160 37" class="transition_handle"></path></g><g><path d="M 128 48 L 134 48 L 134 48 L 146 48" class="transition_line"></path><use href="#arrow" transform="translate(146 48) rotate(180) " class="transition_arrow" display="block"></use><text x="134.5" y="47.6" class="transition_label"><tspan class="function">F<title>Comment for F</title></tspan></text><path d="M 128 48 L 134 48 L 134 48 L 146 48" class="transition_handle"></path></g><g><path d="M 156 37 L 156 40 L 156 40 L 156 42" class="transition_line"></path><use href="#arrow" transform="translate(156 42) rotate(-90) " class="transition_arrow" display="block"></use><text x="156.5" y="39.7" class="transition_label"><tspan class="function">J</tspan></text><path d="M 156 37 L 156 40 L 156 40 L 156 42" class="transition_handle"></path></g><g><path d="M 148 35 L 151 35 L 151 35 L 153 35" class="transition_line"></path><use href="#arrow" transform="translate(153 35) rotate(180) " class="transition_arrow" display="block"></use><text x="151" y="34.6" class="transition_label"></text><path d="M 148 35 L 151 35 L 151 35 L 153 35" class="transition_handle"></path></g><g><path d="M 87 81 L 87 72 L 87 72 L 87 67" class="transition_line"></path><use href="#arrow" transform="translate(87 67) rotate(90) " class="transition_arrow" display="block"></use><text x="87.5" y="71.69999999999999" class="transition_label">[<tspan class="function">s6_guard()</tspan>]</text><path d="M 87 81 L 87 72 L 87 72 L 87 67" class="transition_handle"></path></g><g><path d="M 83 81 L 83 72 L 83 72 L 83 67" class="transition_line"></path><use href="#arrow" transform="translate(83 67) rotate(90) " class="transition_arrow" display="block"></use><text x="83.5" y="71.69999999999999" class="transition_label"><tspan class="function">A</tspan></text><path d="M 83 81 L 83 72 L 83 72 L 83 67" class="transition_handle"></path></g><g><path d="M 39 58 L 39 81 L 39 86 L 80 86" class="transition_line"></path><use href="#arrow" transform="translate(80 86) rotate(180) " class="transition_arrow" display="block"></use><text x="48" y="85.6" class="transition_label"><tspan class="function">N</tspan></text><path d="M 39 58 L 39 81 L 39 86 L 80 86" class="transition_handle"></path></g><g><path d="M 66 56 L 66 78 L 66 83 L 80 83" class="transition_line"></path><use href="#arrow" transform="translate(80 83) rotate(180) " class="transition_arrow" display="block"></use><text x="66.5" y="73.6" class="transition_label"><tspan class="function">N</tspan></text><path d="M 66 56 L 66 78 L 66 83 L 80 83" class="transition_handle"></path></g><g class=""><path d="M 185 57 L 152 57 L 152 57 L 128 57" class="transition_line"></path><use href="#arrow" transform="translate(128 57) " class="transition_arrow" display="block"></use><text x="152.5" y="56.6" class="transition_label"><tspan class="function">M</tspan></text><path d="M 185 57 L 152 57 L 152 57 L 128 57" class="transition_handle"></path></g><g class=""><path d="M 128 61 L 152 61 L 152 61 L 185 61" class="transition_line"></path><use href="#arrow" transform="translate(185 61) rotate(180) " class="transition_arrow" display="block"></use><text x="140.5" y="60.6" class="transition_label"><tspan class="function">C</tspan>/ {<tspan class="function">s5_c_func1()</tspan>; <tspan class="function">s5_c_cfunc2()</tspan>;}</text><path d="M 128 61 L 152 61 L 152 61 L 185 61" class="transition_handle"></path></g><g><path d="M 115 30 L 123 30 L 123 30 L 134 30" class="transition_line"></path><use href="#arrow" transform="translate(134 30) rotate(180) " class="transition_arrow" display="block"></use><text x="117.5" y="29.6" class="transition_label"><tspan class="function">G<title>Comment for G</title></tspan> [<tspan class="function">s11_g_guard1<title>Comment for the s11_g_guard1 func.
 
-Multiple lines.</title></tspan>(<tspan class="function">1</tspan>)]/ <tspan class="function">s11_g1</tspan>(<tspan class="function">2</tspan>)</text><path d="M 112 30 L 123 30 L 123 30 L 134 30" class="transition_handle"></path></g><g><path d="M 112 25 L 116 25 L 116 25 L 134 25" class="transition_line"></path><use href="#arrow" transform="translate(134 25) rotate(180) " class="transition_arrow" display="block"></use><text x="114" y="24.6" class="transition_label"><tspan class="function">G<title>Comment for G</title></tspan> [<tspan class="function">s11_g_guard2</tspan>(<tspan class="function">4</tspan>)]/ <tspan class="function">s11_g2</tspan>(<tspan class="function">3</tspan>)</text><path d="M 112 25 L 116 25 L 116 25 L 134 25" class="transition_handle"></path></g><g><path d="M 100 37 L 100 52 L 100 52 L 100 69" class="transition_line"></path><use href="#arrow" transform="translate(100 69) rotate(-90) " class="transition_arrow" display="block"></use><text x="100.5" y="52.6" class="transition_label"><tspan class="function">J</tspan></text><path d="M 100 37 L 100 52 L 100 52 L 100 69" class="transition_handle"></path></g><g><path d="M 147 16 L 100 16 L 100 21" class="transition_line"></path><use href="#arrow" transform="translate(100 21) rotate(-90) " class="transition_arrow" display="block"></use><text x="100.5" y="18.200000000000003" class="transition_label"><tspan class="function">J</tspan></text><path d="M 147 16 L 100 16 L 100 21" class="transition_handle"></path></g><g><path d="M 44 54 L 45 54 L 45 54 L 63 54" class="transition_line"></path><use href="#arrow" transform="translate(63 54) rotate(180) " class="transition_arrow" display="block"></use><text x="45.5" y="53.6" class="transition_label">[<tspan class="function">j_guard()</tspan>]</text><path d="M 44 54 L 45 54 L 45 54 L 63 54" class="transition_handle"></path></g><g><path d="M 42 39 L 45 39 L 45 39 L 63 39" class="transition_line"></path><use href="#arrow" transform="translate(63 39) rotate(180) " class="transition_arrow" display="block"></use><text x="45.5" y="38.6" class="transition_label">[<tspan class="function">k_guard<title>Parametric guard comment.</title></tspan>(<tspan class="function">5</tspan>)]</text><path d="M 42 39 L 45 39 L 45 39 L 63 39" class="transition_handle"></path></g><g><path d="M 19 33 L 19 36 L 23 36" class="transition_line"></path><use href="#arrow" transform="translate(23 36) rotate(180) " class="transition_arrow" display="block"></use><text x="19.5" y="35.6" class="transition_label"></text><path d="M 19 33 L 19 36 L 23 36" class="transition_handle"></path></g><g><path d="M 27 53 L 27 53 L 27 53 L 27 69" class="transition_line"></path><use href="#arrow" transform="translate(27 69) rotate(-90) " class="transition_arrow" display="block"></use><text x="27.5" y="55.800000000000004" class="transition_label"><tspan class="function">H</tspan></text><path d="M 27 53 L 27 53 L 27 53 L 27 69" class="transition_handle"></path></g><g><path d="M 50 0 L 50 0 L 50 6" class="transition_line"></path><use href="#arrow" transform="translate(50 6) rotate(-90) " class="transition_arrow" display="block"></use><text x="50.5" y="-0.4" class="transition_label"></text><path d="M 50 0 L 50 0 L 50 6" class="transition_handle"></path></g><g><path d="M 50 16 L 35 16 L 35 19" class="transition_line"></path><use href="#arrow" transform="translate(35 19) rotate(-90) " class="transition_arrow" display="block"></use><text x="35.5" y="15.6" class="transition_label"></text><path d="M 50 16 L 35 16 L 35 19" class="transition_handle"></path></g><g><path d="M 30 53 L 30 56 L 30 56 L 30 58" class="transition_line"></path><use href="#arrow" transform="translate(30 58) rotate(-90) " class="transition_arrow" display="block"></use><text x="30.5" y="55.6" class="transition_label"><tspan class="function">D</tspan> [<tspan class="function">cond()</tspan>] / <tspan class="function">d_func()</tspan> </text><path d="M 30 53 L 30 56 L 30 56 L 30 58" class="transition_handle"></path></g><g><path d="M 17 47 L 14 47 L 14 52 L 17 52" class="transition_line"></path><use href="#arrow" transform="translate(17 52) rotate(180) " class="transition_arrow" display="block"></use><text x="14.5" y="51.6" class="transition_label"><tspan class="function">A</tspan></text><path d="M 17 47 L 14 47 L 14 52 L 17 52" class="transition_handle"></path></g><g><path d="M 12 45 L 18 45 L 18 45 L 23 45" class="transition_line"></path><use href="#arrow" transform="translate(23 45) rotate(180) " class="transition_arrow" display="block"></use><text x="18.5" y="44.6" class="transition_label"><tspan class="function">E</tspan></text><path d="M 12 45 L 18 45 L 18 45 L 23 45" class="transition_handle"></path></g><g><path d="M 17 40 L 19 40 L 19 40 L 23 40" class="transition_line"></path><use href="#arrow" transform="translate(23 40) rotate(180) " class="transition_arrow" display="block"></use><text x="19.5" y="39.6" class="transition_label"><tspan class="function">B</tspan></text><path d="M 17 40 L 19 40 L 19 40 L 23 40" class="transition_handle"></path></g><g><path d="M 89 34 L 93 34 L 93 42 L 89 42" class="transition_line"></path><use href="#arrow" transform="translate(89 42) " class="transition_arrow" display="block"></use><text x="91" y="41.6" class="transition_label"><tspan class="function">A</tspan></text><path d="M 89 34 L 93 34 L 93 42 L 89 42" class="transition_handle"></path></g><g><path d="M 93 30 L 93 30 L 89 30" class="transition_line"></path><use href="#arrow" transform="translate(89 30) " class="transition_arrow" display="block"></use><text x="93.5" y="29.6" class="transition_label"></text><path d="M 93 30 L 93 30 L 89 30" class="transition_handle"></path></g><g><path d="M 87 38 L 87 40 L 82 40" class="transition_line"></path><use href="#arrow" transform="translate(82 40) " class="transition_arrow" display="block"></use><text x="83.5" y="39.6" class="transition_label"></text><path d="M 87 38 L 87 40 L 82 40" class="transition_handle"></path></g><g><path d="M 89 43 L 86 43 L 86 43 L 82 43" class="transition_line"></path><use href="#arrow" transform="translate(82 43) " class="transition_arrow" display="block"></use><text x="86.5" y="42.6" class="transition_label"><tspan class="function">B</tspan></text><path d="M 89 43 L 86 43 L 86 43 L 82 43" class="transition_handle"></path></g><g><path d="M 82 46 L 86 46 L 86 46 L 89 46" class="transition_line"></path><use href="#arrow" transform="translate(89 46) rotate(180) " class="transition_arrow" display="block"></use><text x="86.5" y="45.6" class="transition_label"><tspan class="function">D</tspan></text><path d="M 82 46 L 86 46 L 86 46 L 89 46" class="transition_handle"></path></g><g><path d="M 73 51 L 73 56 L 73 56 L 73 69" class="transition_line"></path><use href="#arrow" transform="translate(73 69) rotate(-90) " class="transition_arrow" display="block"></use><text x="73.5" y="55.6" class="transition_label"><tspan class="function">H</tspan></text><path d="M 73 51 L 73 56 L 73 56 L 73 69" class="transition_handle"></path></g><g><path d="M 44 50 L 45 50 L 45 50 L 69 50" class="transition_line"></path><use href="#arrow" transform="translate(69 50) rotate(180) " class="transition_arrow" display="block"></use><text x="45.5" y="49.6" class="transition_label"><tspan class="function">F<title>Comment for F</title></tspan></text><path d="M 44 50 L 45 50 L 45 50 L 69 50" class="transition_handle"></path></g><g><path d="M 63 48 L 45 48 L 45 48 L 42 48" class="transition_line"></path><use href="#arrow" transform="translate(42 48) " class="transition_arrow" display="block"></use><text x="45.5" y="47.6" class="transition_label"><tspan class="function">F<title>Comment for F</title></tspan></text><path d="M 63 48 L 45 48 L 45 48 L 42 48" class="transition_handle"></path></g><g><path d="M 42 45 L 45 45 L 45 45 L 69 45" class="transition_line"></path><use href="#arrow" transform="translate(69 45) rotate(180) " class="transition_arrow" display="block"></use><text x="45.5" y="44.6" class="transition_label"><tspan class="function">G<title>Comment for G</title></tspan> [<tspan class="function">s11_g_guard2</tspan>(<tspan class="function">4</tspan>)]/ <tspan class="function">s11_g2</tspan>(<tspan class="function">3</tspan>)</text><path d="M 42 45 L 45 45 L 45 45 L 69 45" class="transition_handle"></path></g><g><path d="M 65 30 L 46 30 L 46 30 L 44 30" class="transition_line"></path><use href="#arrow" transform="translate(44 30) " class="transition_arrow" display="block"></use><text x="46.5" y="29.6" class="transition_label"><tspan class="function">G<title>Comment for G</title></tspan></text><path d="M 65 30 L 46 30 L 46 30 L 44 30" class="transition_handle"></path></g><g><path d="M 63 22 L 46 22 L 46 22 L 44 22" class="transition_line"></path><use href="#arrow" transform="translate(44 22) " class="transition_arrow" display="block"></use><text x="46.5" y="21.6" class="transition_label"><tspan class="function">C</tspan></text><path d="M 63 22 L 46 22 L 46 22 L 44 22" class="transition_handle"></path></g><g><path d="M 44 25 L 46 25 L 46 25 L 63 25" class="transition_line"></path><use href="#arrow" transform="translate(63 25) rotate(180) " class="transition_arrow" display="block"></use><text x="46.5" y="24.6" class="transition_label"><tspan class="function">C</tspan></text><path d="M 44 25 L 46 25 L 46 25 L 63 25" class="transition_handle"></path></g>
-				<g transform="translate(-10000, -10000)"><rect x="0" y="0" width="20000" height="20000" class="state_body"></rect><line x1="0" y1="2" x2="20000" y2="2" class="state_separator"></line><line x1="0" y1="2" x2="20000" y2="2" class="state_separator"></line><line x1="19999" y1="20000" x2="20000" y2="19999" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">__top__4</text><rect x="0" y="0" width="20000" height="2" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"></text><rect x="0" y="0" width="20000" height="20000" class="state_border"></rect><circle cx="19999.75" cy="19999.75" class="state_resize_handle"></circle></g><g transform="translate(12, 6)"><rect x="0" y="0" width="135" height="63" class="state_body"></rect><line x1="0" y1="2" x2="135" y2="2" class="state_separator"></line><line x1="0" y1="8" x2="135" y2="8" class="state_separator"></line><line x1="134" y1="63" x2="135" y2="62" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s</text><rect x="0" y="0" width="135" height="8" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s_entry()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ {<tspan class="function">s_exit()</tspan>; <tspan class="function">s_save_history()</tspan> }</tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s_init()</tspan></tspan></text><rect x="0" y="0" width="135" height="63" class="state_border"></rect><circle cx="134.75" cy="62.75" class="state_resize_handle"></circle></g><g transform="translate(17, 19)"><rect x="0" y="0" width="27" height="39" class="state_body"></rect><line x1="0" y1="2" x2="27" y2="2" class="state_separator"></line><line x1="0" y1="12" x2="27" y2="12" class="state_separator"></line><line x1="26" y1="39" x2="27" y2="38" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s1</text><rect x="0" y="0" width="27" height="12" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s1_entry()<title>S1 entry function comment.</title></tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s1_exit()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s1_init()</tspan></tspan><tspan x="0.6" dy="2">[<tspan class="function">s1_guard()</tspan>]/ <tspan class="function">s1_func()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">ID</tspan>/ <tspan class="function">s1_func()</tspan></tspan></text><rect x="0" y="0" width="27" height="39" class="state_border"></rect><circle cx="26.75" cy="38.75" class="state_resize_handle"></circle></g><g transform="translate(23, 33)"><rect x="0" y="0" width="19" height="20" class="state_body"></rect><line x1="0" y1="2" x2="19" y2="2" class="state_separator"></line><line x1="0" y1="18" x2="19" y2="18" class="state_separator"></line><line x1="18" y1="20" x2="19" y2="19" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s11</text><rect x="0" y="0" width="19" height="18" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s11_entry()<title>S11 entry function comment</title></tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s11_exit()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s11_init()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">ID</tspan>/ <tspan class="function">s11_id</tspan>(<tspan class="function">8</tspan>)</tspan><tspan x="0.6" dy="2"><tspan class="function">G<title>Comment for G</title></tspan> [<tspan class="function">s11_g_guard1<title>Comment for the s11_g_guard1 func.
+Multiple lines.</title></tspan>(<tspan class="function">1</tspan>)]/ <tspan class="function">s11_g1</tspan>(<tspan class="function">2</tspan>)</text><path d="M 115 30 L 123 30 L 123 30 L 134 30" class="transition_handle"></path></g><g><path d="M 115 25 L 116 25 L 116 25 L 134 25" class="transition_line"></path><use href="#arrow" transform="translate(134 25) rotate(180) " class="transition_arrow" display="block"></use><text x="116.5" y="24.6" class="transition_label"><tspan class="function">G<title>Comment for G</title></tspan> [<tspan class="function">s11_g_guard2</tspan>(<tspan class="function">4</tspan>)]/ <tspan class="function">s11_g2</tspan>(<tspan class="function">3</tspan>)</text><path d="M 115 25 L 116 25 L 116 25 L 134 25" class="transition_handle"></path></g><g><path d="M 100 37 L 100 52 L 100 52 L 100 74" class="transition_line"></path><use href="#arrow" transform="translate(100 74) rotate(-90) " class="transition_arrow" display="block"></use><text x="100.5" y="52.6" class="transition_label"><tspan class="function">J</tspan></text><path d="M 100 37 L 100 52 L 100 52 L 100 74" class="transition_handle"></path></g><g><path d="M 185 16 L 100 16 L 100 16 L 100 21" class="transition_line"></path><use href="#arrow" transform="translate(100 21) rotate(-90) " class="transition_arrow" display="block"></use><text x="100.5" y="18.200000000000003" class="transition_label"><tspan class="function">J</tspan></text><path d="M 185 16 L 100 16 L 100 16 L 100 21" class="transition_handle"></path></g><g><path d="M 44 54 L 45 54 L 45 54 L 63 54" class="transition_line"></path><use href="#arrow" transform="translate(63 54) rotate(180) " class="transition_arrow" display="block"></use><text x="45.5" y="53.6" class="transition_label">[<tspan class="function">j_guard()</tspan>]</text><path d="M 44 54 L 45 54 L 45 54 L 63 54" class="transition_handle"></path></g><g><path d="M 42 39 L 45 39 L 45 39 L 63 39" class="transition_line"></path><use href="#arrow" transform="translate(63 39) rotate(180) " class="transition_arrow" display="block"></use><text x="45.5" y="38.6" class="transition_label">[<tspan class="function">k_guard<title>Parametric guard comment.</title></tspan>(<tspan class="function">5</tspan>)]</text><path d="M 42 39 L 45 39 L 45 39 L 63 39" class="transition_handle"></path></g><g><path d="M 19 33 L 19 36 L 23 36" class="transition_line"></path><use href="#arrow" transform="translate(23 36) rotate(180) " class="transition_arrow" display="block"></use><text x="19.5" y="35.6" class="transition_label"></text><path d="M 19 33 L 19 36 L 23 36" class="transition_handle"></path></g><g><path d="M 27 53 L 27 53 L 27 53 L 27 74" class="transition_line"></path><use href="#arrow" transform="translate(27 74) rotate(-90) " class="transition_arrow" display="block"></use><text x="27.5" y="55.800000000000004" class="transition_label"><tspan class="function">H</tspan></text><path d="M 27 53 L 27 53 L 27 53 L 27 74" class="transition_handle"></path></g><g><path d="M 50 0 L 50 0 L 50 6" class="transition_line"></path><use href="#arrow" transform="translate(50 6) rotate(-90) " class="transition_arrow" display="block"></use><text x="50.5" y="-0.4" class="transition_label"></text><path d="M 50 0 L 50 0 L 50 6" class="transition_handle"></path></g><g><path d="M 50 16 L 35 16 L 35 19" class="transition_line"></path><use href="#arrow" transform="translate(35 19) rotate(-90) " class="transition_arrow" display="block"></use><text x="35.5" y="15.6" class="transition_label"></text><path d="M 50 16 L 35 16 L 35 19" class="transition_handle"></path></g><g><path d="M 30 53 L 30 56 L 30 56 L 30 58" class="transition_line"></path><use href="#arrow" transform="translate(30 58) rotate(-90) " class="transition_arrow" display="block"></use><text x="30.5" y="55.6" class="transition_label"><tspan class="function">D</tspan> [<tspan class="function">cond()</tspan>] / <tspan class="function">d_func()</tspan> </text><path d="M 30 53 L 30 56 L 30 56 L 30 58" class="transition_handle"></path></g><g><path d="M 17 47 L 14 47 L 14 52 L 17 52" class="transition_line"></path><use href="#arrow" transform="translate(17 52) rotate(180) " class="transition_arrow" display="block"></use><text x="14.5" y="51.6" class="transition_label"><tspan class="function">A</tspan></text><path d="M 17 47 L 14 47 L 14 52 L 17 52" class="transition_handle"></path></g><g><path d="M 12 45 L 18 45 L 18 45 L 23 45" class="transition_line"></path><use href="#arrow" transform="translate(23 45) rotate(180) " class="transition_arrow" display="block"></use><text x="18.5" y="44.6" class="transition_label"><tspan class="function">E</tspan></text><path d="M 12 45 L 18 45 L 18 45 L 23 45" class="transition_handle"></path></g><g><path d="M 17 40 L 19 40 L 19 40 L 23 40" class="transition_line"></path><use href="#arrow" transform="translate(23 40) rotate(180) " class="transition_arrow" display="block"></use><text x="19.5" y="39.6" class="transition_label"><tspan class="function">B</tspan></text><path d="M 17 40 L 19 40 L 19 40 L 23 40" class="transition_handle"></path></g><g><path d="M 89 34 L 93 34 L 93 42 L 89 42" class="transition_line"></path><use href="#arrow" transform="translate(89 42) " class="transition_arrow" display="block"></use><text x="91" y="41.6" class="transition_label"><tspan class="function">A</tspan></text><path d="M 89 34 L 93 34 L 93 42 L 89 42" class="transition_handle"></path></g><g><path d="M 93 30 L 93 30 L 89 30" class="transition_line"></path><use href="#arrow" transform="translate(89 30) " class="transition_arrow" display="block"></use><text x="93.5" y="29.6" class="transition_label"></text><path d="M 93 30 L 93 30 L 89 30" class="transition_handle"></path></g><g><path d="M 87 38 L 87 40 L 82 40" class="transition_line"></path><use href="#arrow" transform="translate(82 40) " class="transition_arrow" display="block"></use><text x="83.5" y="39.6" class="transition_label"></text><path d="M 87 38 L 87 40 L 82 40" class="transition_handle"></path></g><g><path d="M 89 43 L 86 43 L 86 43 L 82 43" class="transition_line"></path><use href="#arrow" transform="translate(82 43) " class="transition_arrow" display="block"></use><text x="86.5" y="42.6" class="transition_label"><tspan class="function">B</tspan></text><path d="M 89 43 L 86 43 L 86 43 L 82 43" class="transition_handle"></path></g><g><path d="M 82 46 L 86 46 L 86 46 L 89 46" class="transition_line"></path><use href="#arrow" transform="translate(89 46) rotate(180) " class="transition_arrow" display="block"></use><text x="86.5" y="45.6" class="transition_label"><tspan class="function">D</tspan></text><path d="M 82 46 L 86 46 L 86 46 L 89 46" class="transition_handle"></path></g><g><path d="M 73 51 L 73 56 L 73 56 L 73 74" class="transition_line"></path><use href="#arrow" transform="translate(73 74) rotate(-90) " class="transition_arrow" display="block"></use><text x="73.5" y="55.6" class="transition_label"><tspan class="function">H</tspan></text><path d="M 73 51 L 73 56 L 73 56 L 73 74" class="transition_handle"></path></g><g><path d="M 44 50 L 45 50 L 45 50 L 69 50" class="transition_line"></path><use href="#arrow" transform="translate(69 50) rotate(180) " class="transition_arrow" display="block"></use><text x="45.5" y="49.6" class="transition_label"><tspan class="function">F<title>Comment for F</title></tspan></text><path d="M 44 50 L 45 50 L 45 50 L 69 50" class="transition_handle"></path></g><g><path d="M 63 48 L 45 48 L 45 48 L 42 48" class="transition_line"></path><use href="#arrow" transform="translate(42 48) " class="transition_arrow" display="block"></use><text x="45.5" y="47.6" class="transition_label"><tspan class="function">F<title>Comment for F</title></tspan></text><path d="M 63 48 L 45 48 L 45 48 L 42 48" class="transition_handle"></path></g><g><path d="M 42 45 L 45 45 L 45 45 L 69 45" class="transition_line"></path><use href="#arrow" transform="translate(69 45) rotate(180) " class="transition_arrow" display="block"></use><text x="45.5" y="44.6" class="transition_label"><tspan class="function">G<title>Comment for G</title></tspan> [<tspan class="function">s11_g_guard2</tspan>(<tspan class="function">4</tspan>)]/ <tspan class="function">s11_g2</tspan>(<tspan class="function">3</tspan>)</text><path d="M 42 45 L 45 45 L 45 45 L 69 45" class="transition_handle"></path></g><g><path d="M 65 30 L 46 30 L 46 30 L 44 30" class="transition_line"></path><use href="#arrow" transform="translate(44 30) " class="transition_arrow" display="block"></use><text x="46.5" y="29.6" class="transition_label"><tspan class="function">G<title>Comment for G</title></tspan></text><path d="M 65 30 L 46 30 L 46 30 L 44 30" class="transition_handle"></path></g><g><path d="M 63 22 L 46 22 L 46 22 L 44 22" class="transition_line"></path><use href="#arrow" transform="translate(44 22) " class="transition_arrow" display="block"></use><text x="46.5" y="21.6" class="transition_label"><tspan class="function">C</tspan></text><path d="M 63 22 L 46 22 L 46 22 L 44 22" class="transition_handle"></path></g><g><path d="M 44 25 L 46 25 L 46 25 L 63 25" class="transition_line"></path><use href="#arrow" transform="translate(63 25) rotate(180) " class="transition_arrow" display="block"></use><text x="46.5" y="24.6" class="transition_label"><tspan class="function">C</tspan></text><path d="M 44 25 L 46 25 L 46 25 L 63 25" class="transition_handle"></path></g>
+					<g transform="translate(-10000, -10000)"><rect x="0" y="0" width="20000" height="20000" class="state_body"></rect><line x1="0" y1="2" x2="20000" y2="2" class="state_separator"></line><line x1="0" y1="2" x2="20000" y2="2" class="state_separator"></line><line x1="19999" y1="20000" x2="20000" y2="19999" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">__top__4</text><rect x="0" y="0" width="20000" height="2" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"></text><rect x="0" y="0" width="20000" height="20000" class="state_border"></rect><circle cx="19999.75" cy="19999.75" class="state_resize_handle"></circle></g><g transform="translate(12, 6)"><rect x="0" y="0" width="173" height="68" class="state_body"></rect><line x1="0" y1="2" x2="173" y2="2" class="state_separator"></line><line x1="0" y1="8" x2="173" y2="8" class="state_separator"></line><line x1="172" y1="68" x2="173" y2="67" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s</text><rect x="0" y="0" width="173" height="8" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s_entry()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ {<tspan class="function">s_exit()</tspan>; <tspan class="function">s_save_history()</tspan> }</tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s_init()</tspan></tspan></text><rect x="0" y="0" width="173" height="68" class="state_border"></rect><circle cx="172.75" cy="67.75" class="state_resize_handle"></circle></g><g transform="translate(17, 19)"><rect x="0" y="0" width="27" height="39" class="state_body"></rect><line x1="0" y1="2" x2="27" y2="2" class="state_separator"></line><line x1="0" y1="12" x2="27" y2="12" class="state_separator"></line><line x1="26" y1="39" x2="27" y2="38" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s1</text><rect x="0" y="0" width="27" height="12" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s1_entry()<title>S1 entry function comment.</title></tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s1_exit()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s1_init()</tspan></tspan><tspan x="0.6" dy="2">[<tspan class="function">s1_guard()</tspan>]/ <tspan class="function">s1_func()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">ID</tspan>/ <tspan class="function">s1_func()</tspan></tspan></text><rect x="0" y="0" width="27" height="39" class="state_border"></rect><circle cx="26.75" cy="38.75" class="state_resize_handle"></circle></g><g transform="translate(23, 33)"><rect x="0" y="0" width="19" height="20" class="state_body"></rect><line x1="0" y1="2" x2="19" y2="2" class="state_separator"></line><line x1="0" y1="18" x2="19" y2="18" class="state_separator"></line><line x1="18" y1="20" x2="19" y2="19" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s11</text><rect x="0" y="0" width="19" height="18" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s11_entry()<title>S11 entry function comment</title></tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s11_exit()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s11_init()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">ID</tspan>/ <tspan class="function">s11_id</tspan>(<tspan class="function">8</tspan>)</tspan><tspan x="0.6" dy="2"><tspan class="function">G<title>Comment for G</title></tspan> [<tspan class="function">s11_g_guard1<title>Comment for the s11_g_guard1 func.
 
-Multiple lines.</title></tspan>(<tspan class="function">1</tspan>)]/ <tspan class="function">s11_g1</tspan>(<tspan class="function">2</tspan>)</tspan><tspan x="0.6" dy="2">[<tspan class="function">s11_guard</tspan>(<tspan class="function">6</tspan>)]/ <tspan class="function">s11_func</tspan>(<tspan class="function">7</tspan>)</tspan><tspan x="0.6" dy="2"><tspan class="function">K</tspan>/ <tspan class="function">chsm_defer</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">L</tspan>/ <tspan class="function">chsm_defer</tspan></tspan></text><rect x="0" y="0" width="19" height="20" class="state_border"></rect><circle cx="18.75" cy="19.75" class="state_resize_handle"></circle></g><g transform="translate(63, 18)"><rect x="0" y="0" width="32" height="38" class="state_body"></rect><line x1="0" y1="2" x2="32" y2="2" class="state_separator"></line><line x1="0" y1="8" x2="32" y2="8" class="state_separator"></line><line x1="31" y1="38" x2="32" y2="37" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s2</text><rect x="0" y="0" width="32" height="8" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s2_entry()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s2_exit()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s2_init()</tspan></tspan></text><rect x="0" y="0" width="32" height="38" class="state_border"></rect><circle cx="31.75" cy="37.75" class="state_resize_handle"></circle></g><g transform="translate(65, 28)"><rect x="0" y="0" width="24" height="25" class="state_body"></rect><line x1="0" y1="2" x2="24" y2="2" class="state_separator"></line><line x1="0" y1="8" x2="24" y2="8" class="state_separator"></line><line x1="23" y1="25" x2="24" y2="24" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s21</text><rect x="0" y="0" width="24" height="8" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s21_entry()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s21_exit()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s21_init()</tspan></tspan></text><rect x="0" y="0" width="24" height="25" class="state_border"></rect><circle cx="23.75" cy="24.75" class="state_resize_handle"></circle></g><g transform="translate(69, 38)"><rect x="0" y="0" width="13" height="13" class="state_body"></rect><line x1="0" y1="2" x2="13" y2="2" class="state_separator"></line><line x1="0" y1="10" x2="13" y2="10" class="state_separator"></line><line x1="12" y1="13" x2="13" y2="12" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s211</text><rect x="0" y="0" width="13" height="10" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s211_entry()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s211_exit</tspan>(<tspan class="function">6</tspan>)</tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s211_init()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">ID</tspan>/ <tspan class="function">s211_id()</tspan></tspan></text><rect x="0" y="0" width="13" height="13" class="state_border"></rect><circle cx="12.75" cy="12.75" class="state_resize_handle"></circle></g><circle cx="87" cy="38" class="initial_state"></circle><circle cx="93" cy="30" class="initial_state"></circle><circle cx="50" cy="16" class="initial_state"></circle><circle cx="50" cy="0" class="initial_state"></circle><circle cx="19" cy="33" class="initial_state"></circle><g transform="translate(98, 21)"><rect x="0" y="0" width="14" height="16" class="state_body"></rect><line x1="0" y1="2" x2="14" y2="2" class="state_separator"></line><line x1="0" y1="12" x2="14" y2="12" class="state_separator"></line><line x1="13" y1="16" x2="14" y2="15" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s3</text><rect x="0" y="0" width="14" height="12" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">chsm_recall</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/</tspan><tspan x="0.6" dy="2"><tspan class="function">K</tspan>/ <tspan class="function">s3_k_func()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">L</tspan>/ <tspan class="function">s3_l_func()</tspan></tspan><tspan x="0.6" dy="2"></tspan></text><rect x="0" y="0" width="14" height="16" class="state_border"></rect><circle cx="13.75" cy="15.75" class="state_resize_handle"></circle></g><g transform="translate(134, 21)"><rect x="0" y="0" width="8" height="16" class="state_body"></rect><line x1="0" y1="2" x2="8" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="8" y2="4" class="state_separator"></line><line x1="7" y1="16" x2="8" y2="15" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s4</text><rect x="0" y="0" width="8" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">ID</tspan>/ <tspan class="function">s4_id()</tspan></tspan></text><rect x="0" y="0" width="8" height="16" class="state_border"></rect><circle cx="7.75" cy="15.75" class="state_resize_handle"></circle></g><g transform="translate(103, 46)"><rect x="0" y="0" width="25" height="18" class="state_body"></rect><line x1="0" y1="2" x2="25" y2="2" class="state_separator"></line><line x1="0" y1="16" x2="25" y2="16" class="state_separator"></line><line x1="24" y1="18" x2="25" y2="17" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s5</text><rect x="0" y="0" width="25" height="16" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ {<tspan class="function">s5_entry1()</tspan>; <tspan class="function">s5_entry2()</tspan>}</tspan><tspan x="0.6" dy="2"><tspan class="function">K</tspan>/ {</tspan><tspan x="0.6" dy="2">    <tspan class="function">s5_k_func1</tspan>(<tspan class="function">1</tspan>, <tspan class="function">2</tspan>)</tspan><tspan x="0.6" dy="2">    <tspan class="function">s5_k_func2()</tspan></tspan><tspan x="0.6" dy="2">}</tspan><tspan x="0.6" dy="2"><tspan class="function">L</tspan>/ <tspan class="function">s5_l_func()</tspan></tspan><tspan x="0.6" dy="2">[<tspan class="function">s5_g1()</tspan>]/ {<tspan class="function">s5_g1_f1()</tspan> <tspan class="function">s5_g1_f2()</tspan>}</tspan></text><rect x="0" y="0" width="25" height="18" class="state_border"></rect><circle cx="24.75" cy="17.75" class="state_resize_handle"></circle></g><g transform="translate(80, 60)"><rect x="0" y="0" width="15" height="7" class="state_body"></rect><line x1="0" y1="2" x2="15" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="15" y2="4" class="state_separator"></line><line x1="14" y1="7" x2="15" y2="6" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_history()</text><rect x="0" y="0" width="15" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"></tspan></text><rect x="0" y="0" width="15" height="7" class="state_border"></rect><circle cx="14.75" cy="6.75" class="state_resize_handle"></circle></g><g transform="translate(80, 76)"><rect x="0" y="0" width="15" height="7" class="state_body"></rect><line x1="0" y1="2" x2="15" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="15" y2="4" class="state_separator"></line><line x1="14" y1="7" x2="15" y2="6" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s6</text><rect x="0" y="0" width="15" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s6_entry()</tspan></tspan></text><rect x="0" y="0" width="15" height="7" class="state_border"></rect><circle cx="14.75" cy="6.75" class="state_resize_handle"></circle></g></g>
-			</svg>
-		
+Multiple lines.</title></tspan>(<tspan class="function">1</tspan>)]/ <tspan class="function">s11_g1</tspan>(<tspan class="function">2</tspan>)</tspan><tspan x="0.6" dy="2">[<tspan class="function">s11_guard</tspan>(<tspan class="function">6</tspan>)]/ <tspan class="function">s11_func</tspan>(<tspan class="function">7</tspan>)</tspan><tspan x="0.6" dy="2"><tspan class="function">K</tspan>/ <tspan class="function">CRF_HSM_DEFER</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">L</tspan>/ <tspan class="function">CRF_HSM_DEFER</tspan></tspan></text><rect x="0" y="0" width="19" height="20" class="state_border"></rect><circle cx="18.75" cy="19.75" class="state_resize_handle"></circle></g><g transform="translate(63, 18)"><rect x="0" y="0" width="32" height="38" class="state_body"></rect><line x1="0" y1="2" x2="32" y2="2" class="state_separator"></line><line x1="0" y1="8" x2="32" y2="8" class="state_separator"></line><line x1="31" y1="38" x2="32" y2="37" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s2</text><rect x="0" y="0" width="32" height="8" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s2_entry()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s2_exit()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s2_init()</tspan></tspan></text><rect x="0" y="0" width="32" height="38" class="state_border"></rect><circle cx="31.75" cy="37.75" class="state_resize_handle"></circle></g><g transform="translate(65, 28)"><rect x="0" y="0" width="24" height="25" class="state_body"></rect><line x1="0" y1="2" x2="24" y2="2" class="state_separator"></line><line x1="0" y1="8" x2="24" y2="8" class="state_separator"></line><line x1="23" y1="25" x2="24" y2="24" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s21</text><rect x="0" y="0" width="24" height="8" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s21_entry()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s21_exit()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s21_init()</tspan></tspan></text><rect x="0" y="0" width="24" height="25" class="state_border"></rect><circle cx="23.75" cy="24.75" class="state_resize_handle"></circle></g><g transform="translate(69, 38)"><rect x="0" y="0" width="13" height="13" class="state_body"></rect><line x1="0" y1="2" x2="13" y2="2" class="state_separator"></line><line x1="0" y1="10" x2="13" y2="10" class="state_separator"></line><line x1="12" y1="13" x2="13" y2="12" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s211</text><rect x="0" y="0" width="13" height="10" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s211_entry()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/ <tspan class="function">s211_exit</tspan>(<tspan class="function">6</tspan>)</tspan><tspan x="0.6" dy="2"><tspan class="function">init</tspan>/ <tspan class="function">s211_init()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">ID</tspan>/ <tspan class="function">s211_id()</tspan></tspan></text><rect x="0" y="0" width="13" height="13" class="state_border"></rect><circle cx="12.75" cy="12.75" class="state_resize_handle"></circle></g><circle cx="87" cy="38" class="initial_state"></circle><circle cx="93" cy="30" class="initial_state"></circle><circle cx="50" cy="16" class="initial_state"></circle><circle cx="50" cy="0" class="initial_state"></circle><circle cx="19" cy="33" class="initial_state"></circle><g transform="translate(98, 21)"><rect x="0" y="0" width="17" height="16" class="state_body"></rect><line x1="0" y1="2" x2="17" y2="2" class="state_separator"></line><line x1="0" y1="12" x2="17" y2="12" class="state_separator"></line><line x1="16" y1="16" x2="17" y2="15" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s3</text><rect x="0" y="0" width="17" height="12" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">CRF_HSM_RECALL</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">exit</tspan>/</tspan><tspan x="0.6" dy="2"><tspan class="function">K</tspan>/ <tspan class="function">s3_k_func()</tspan></tspan><tspan x="0.6" dy="2"><tspan class="function">L</tspan>/ <tspan class="function">s3_l_func()</tspan></tspan><tspan x="0.6" dy="2"></tspan></text><rect x="0" y="0" width="17" height="16" class="state_border"></rect><circle cx="16.75" cy="15.75" class="state_resize_handle"></circle></g><g transform="translate(134, 21)"><rect x="0" y="0" width="8" height="16" class="state_body"></rect><line x1="0" y1="2" x2="8" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="8" y2="4" class="state_separator"></line><line x1="7" y1="16" x2="8" y2="15" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s4</text><rect x="0" y="0" width="8" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">ID</tspan>/ <tspan class="function">s4_id()</tspan></tspan></text><rect x="0" y="0" width="8" height="16" class="state_border"></rect><circle cx="7.75" cy="15.75" class="state_resize_handle"></circle></g><g transform="translate(103, 46)"><rect x="0" y="0" width="25" height="18" class="state_body"></rect><line x1="0" y1="2" x2="25" y2="2" class="state_separator"></line><line x1="0" y1="16" x2="25" y2="16" class="state_separator"></line><line x1="24" y1="18" x2="25" y2="17" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s5</text><rect x="0" y="0" width="25" height="16" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ {<tspan class="function">s5_entry1()</tspan>; <tspan class="function">s5_entry2()</tspan>}</tspan><tspan x="0.6" dy="2"><tspan class="function">K</tspan>/ {</tspan><tspan x="0.6" dy="2">    <tspan class="function">s5_k_func1</tspan>(<tspan class="function">1</tspan>, <tspan class="function">2</tspan>)</tspan><tspan x="0.6" dy="2">    <tspan class="function">s5_k_func2()</tspan></tspan><tspan x="0.6" dy="2">}</tspan><tspan x="0.6" dy="2"><tspan class="function">L</tspan>/ <tspan class="function">s5_l_func()</tspan></tspan><tspan x="0.6" dy="2">[<tspan class="function">s5_g1()</tspan>]/ {<tspan class="function">s5_g1_f1()</tspan> <tspan class="function">s5_g1_f2()</tspan>}</tspan></text><rect x="0" y="0" width="25" height="18" class="state_border"></rect><circle cx="24.75" cy="17.75" class="state_resize_handle"></circle></g><g transform="translate(80, 60)"><rect x="0" y="0" width="15" height="7" class="state_body"></rect><line x1="0" y1="2" x2="15" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="15" y2="4" class="state_separator"></line><line x1="14" y1="7" x2="15" y2="6" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s_history()</text><rect x="0" y="0" width="15" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"></tspan></text><rect x="0" y="0" width="15" height="7" class="state_border"></rect><circle cx="14.75" cy="6.75" class="state_resize_handle"></circle></g><g transform="translate(80, 81)"><rect x="0" y="0" width="15" height="7" class="state_body"></rect><line x1="0" y1="2" x2="15" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="15" y2="4" class="state_separator"></line><line x1="14" y1="7" x2="15" y2="6" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s6</text><rect x="0" y="0" width="15" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">entry</tspan>/ <tspan class="function">s6_entry()</tspan></tspan></text><rect x="0" y="0" width="15" height="7" class="state_border"></rect><circle cx="14.75" cy="6.75" class="state_resize_handle"></circle></g><g transform="translate(146, 24)"><rect x="0" y="0" width="35" height="26" class="state_body"></rect><line x1="0" y1="2" x2="35" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="35" y2="4" class="state_separator"></line><line x1="34" y1="26" x2="35" y2="25" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s7</text><rect x="0" y="0" width="35" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">K</tspan>/ <tspan class="function">s7_k_func</tspan></tspan></text><rect x="0" y="0" width="35" height="26" class="state_border"></rect><circle cx="34.75" cy="25.75" class="state_resize_handle"></circle></g><g transform="translate(153, 31)"><rect x="0" y="0" width="17" height="6" class="state_body"></rect><line x1="0" y1="2" x2="17" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="17" y2="4" class="state_separator"></line><line x1="16" y1="6" x2="17" y2="5" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s71</text><rect x="0" y="0" width="17" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">K</tspan>/ <tspan class="function">s71_k_func()</tspan></tspan></text><rect x="0" y="0" width="17" height="6" class="state_border"></rect><circle cx="16.75" cy="5.75" class="state_resize_handle"></circle></g><circle cx="148" cy="35" class="initial_state"></circle><g transform="translate(153, 42)"><rect x="0" y="0" width="17" height="6" class="state_body"></rect><line x1="0" y1="2" x2="17" y2="2" class="state_separator"></line><line x1="0" y1="4" x2="17" y2="4" class="state_separator"></line><line x1="16" y1="6" x2="17" y2="5" class="state_resize_mark"></line><text x="0.6" y="1.6" class="state_title">s72</text><rect x="0" y="0" width="17" height="4" class="state_drag_handle"></rect><text x="0.6" y="1.6" class="state_text"><tspan x="0.6" dy="2"><tspan class="function">K</tspan>/+ <tspan class="function">s72_k_func()</tspan></tspan></text><rect x="0" y="0" width="17" height="6" class="state_border"></rect><circle cx="16.75" cy="5.75" class="state_resize_handle"></circle></g></g>
+				</svg>
+			
     </main>
     <script>
         
@@ -316,8 +323,8 @@ svg.addEventListener('wheel', event => {
                 6
             ],
             "size": [
-                135,
-                63
+                173,
+                68
             ],
             "title": "s",
             "text": [
@@ -343,7 +350,8 @@ svg.addEventListener('wheel', event => {
                 "state_6",
                 "state_7",
                 "state_8",
-                "state_9"
+                "state_9",
+                "state_11"
             ],
             "type": "normal"
         },
@@ -401,8 +409,8 @@ svg.addEventListener('wheel', event => {
                 "ID/ s11_id(8)",
                 "G [s11_g_guard1(1)]/ s11_g1(2)",
                 "[s11_guard(6)]/ s11_func(7)",
-                "K/ chsm_defer",
-                "L/ chsm_defer"
+                "K/ CRF_HSM_DEFER",
+                "L/ CRF_HSM_DEFER"
             ],
             "connectors": [
                 "conn_6",
@@ -617,12 +625,12 @@ svg.addEventListener('wheel', event => {
                 21
             ],
             "size": [
-                14,
+                17,
                 16
             ],
             "title": "s3",
             "text": [
-                "entry/ chsm_recall",
+                "entry/ CRF_HSM_RECALL",
                 "exit/",
                 "K/ s3_k_func()",
                 "L/ s3_l_func()",
@@ -679,6 +687,7 @@ svg.addEventListener('wheel', event => {
                 "[s5_g1()]/ {s5_g1_f1() s5_g1_f2()}"
             ],
             "connectors": [
+                "conn_68",
                 "conn_52",
                 "conn_55"
             ],
@@ -710,7 +719,7 @@ svg.addEventListener('wheel', event => {
         "state_10": {
             "pos": [
                 80,
-                76
+                81
             ],
             "size": [
                 15,
@@ -727,6 +736,94 @@ svg.addEventListener('wheel', event => {
                 "conn_62"
             ],
             "parent": "__top__",
+            "children": [],
+            "type": "normal"
+        },
+        "state_11": {
+            "pos": [
+                146,
+                24
+            ],
+            "size": [
+                35,
+                26
+            ],
+            "title": "s7",
+            "text": [
+                "K/ s7_k_func"
+            ],
+            "connectors": [
+                "conn_69"
+            ],
+            "parent": "state_0",
+            "children": [
+                "state_12",
+                "istate_5",
+                "state_13"
+            ],
+            "type": "normal"
+        },
+        "state_12": {
+            "pos": [
+                153,
+                31
+            ],
+            "size": [
+                17,
+                6
+            ],
+            "title": "s71",
+            "text": [
+                "K/ s71_k_func()"
+            ],
+            "connectors": [
+                "conn_65",
+                "conn_66",
+                "conn_71"
+            ],
+            "parent": "state_11",
+            "children": [],
+            "type": "normal"
+        },
+        "istate_5": {
+            "pos": [
+                148,
+                35
+            ],
+            "size": [
+                2,
+                2
+            ],
+            "title": "istate_5",
+            "text": [
+                "entry/",
+                "exit/"
+            ],
+            "connectors": [
+                "conn_64"
+            ],
+            "parent": "state_11",
+            "children": [],
+            "type": "initial"
+        },
+        "state_13": {
+            "pos": [
+                153,
+                42
+            ],
+            "size": [
+                17,
+                6
+            ],
+            "title": "s72",
+            "text": [
+                "K/+ s72_k_func()"
+            ],
+            "connectors": [
+                "conn_67",
+                "conn_70"
+            ],
+            "parent": "state_11",
             "children": [],
             "type": "normal"
         }
@@ -1098,29 +1195,29 @@ svg.addEventListener('wheel', event => {
         },
         "conn_52": {
             "parent": "state_8",
-            "offset": 6,
-            "side": "top",
+            "offset": 15,
+            "side": "right",
             "dir": "out",
             "transition": "trans_26"
         },
         "conn_53": {
             "parent": "state_0",
-            "offset": 37,
+            "offset": 55,
             "side": "right",
             "dir": "in",
             "transition": "trans_26"
         },
         "conn_54": {
             "parent": "state_0",
-            "offset": 34,
+            "offset": 51,
             "side": "right",
             "dir": "out",
             "transition": "trans_27"
         },
         "conn_55": {
             "parent": "state_8",
-            "offset": 3,
-            "side": "top",
+            "offset": 11,
+            "side": "right",
             "dir": "in",
             "transition": "trans_27"
         },
@@ -1179,6 +1276,62 @@ svg.addEventListener('wheel', event => {
             "side": "bottom",
             "dir": "in",
             "transition": "trans_31"
+        },
+        "conn_64": {
+            "parent": "istate_5",
+            "offset": 0,
+            "side": "all",
+            "dir": "out",
+            "transition": "trans_32"
+        },
+        "conn_65": {
+            "parent": "state_12",
+            "offset": 4,
+            "side": "left",
+            "dir": "in",
+            "transition": "trans_32"
+        },
+        "conn_66": {
+            "parent": "state_12",
+            "offset": 3,
+            "side": "bottom",
+            "dir": "out",
+            "transition": "trans_33"
+        },
+        "conn_67": {
+            "parent": "state_13",
+            "offset": 3,
+            "side": "top",
+            "dir": "in",
+            "transition": "trans_33"
+        },
+        "conn_68": {
+            "parent": "state_8",
+            "offset": 2,
+            "side": "right",
+            "dir": "out",
+            "transition": "trans_34"
+        },
+        "conn_69": {
+            "parent": "state_11",
+            "offset": 24,
+            "side": "left",
+            "dir": "in",
+            "transition": "trans_34"
+        },
+        "conn_70": {
+            "parent": "state_13",
+            "offset": 7,
+            "side": "top",
+            "dir": "out",
+            "transition": "trans_35"
+        },
+        "conn_71": {
+            "parent": "state_12",
+            "offset": 7,
+            "side": "bottom",
+            "dir": "in",
+            "transition": "trans_35"
         }
     },
     "transitions": {
@@ -1392,7 +1545,7 @@ svg.addEventListener('wheel', event => {
                 ],
                 [
                     73,
-                    69
+                    74
                 ]
             ],
             "label": "H",
@@ -1760,7 +1913,7 @@ svg.addEventListener('wheel', event => {
                 ],
                 [
                     27,
-                    69
+                    74
                 ]
             ],
             "label": "H",
@@ -1871,7 +2024,11 @@ svg.addEventListener('wheel', event => {
             "end": "conn_45",
             "vertices": [
                 [
-                    147,
+                    185,
+                    16
+                ],
+                [
+                    100,
                     16
                 ],
                 [
@@ -1888,7 +2045,7 @@ svg.addEventListener('wheel', event => {
                 0.5,
                 2.200000000000003
             ],
-            "label_anchor": 1,
+            "label_anchor": 2,
             "label_pos": [
                 100.5,
                 18.200000000000003
@@ -1912,7 +2069,7 @@ svg.addEventListener('wheel', event => {
                 ],
                 [
                     100,
-                    69
+                    74
                 ]
             ],
             "label": "J",
@@ -1931,7 +2088,7 @@ svg.addEventListener('wheel', event => {
             "end": "conn_49",
             "vertices": [
                 [
-                    112,
+                    115,
                     25
                 ],
                 [
@@ -1949,12 +2106,12 @@ svg.addEventListener('wheel', event => {
             ],
             "label": "G [s11_g_guard2(4)]/ s11_g2(3)",
             "label_offset": [
-                2,
+                1.5,
                 -0.3999999999999986
             ],
             "label_anchor": 0,
             "label_pos": [
-                114,
+                116.5,
                 24.6
             ]
         },
@@ -1963,7 +2120,7 @@ svg.addEventListener('wheel', event => {
             "end": "conn_51",
             "vertices": [
                 [
-                    112,
+                    115,
                     30
                 ],
                 [
@@ -1981,12 +2138,12 @@ svg.addEventListener('wheel', event => {
             ],
             "label": "G [s11_g_guard1(1)]/ s11_g1(2)",
             "label_offset": [
-                2,
+                2.5,
                 -0.3999999999999986
             ],
             "label_anchor": 0,
             "label_pos": [
-                114,
+                117.5,
                 29.6
             ]
         },
@@ -1995,27 +2152,31 @@ svg.addEventListener('wheel', event => {
             "end": "conn_53",
             "vertices": [
                 [
-                    109,
-                    46
+                    128,
+                    61
                 ],
                 [
-                    109,
-                    43
+                    152,
+                    61
                 ],
                 [
-                    147,
-                    43
+                    152,
+                    61
+                ],
+                [
+                    185,
+                    61
                 ]
             ],
             "label": "C/ {s5_c_func1(); s5_c_cfunc2();}",
             "label_offset": [
-                2.5,
+                12.5,
                 -0.3999999999999986
             ],
-            "label_anchor": 1,
+            "label_anchor": 0,
             "label_pos": [
-                111.5,
-                42.6
+                140.5,
+                60.6
             ]
         },
         "trans_27": {
@@ -2023,27 +2184,31 @@ svg.addEventListener('wheel', event => {
             "end": "conn_55",
             "vertices": [
                 [
-                    147,
-                    40
+                    185,
+                    57
                 ],
                 [
-                    106,
-                    40
+                    152,
+                    57
                 ],
                 [
-                    106,
-                    46
+                    152,
+                    57
+                ],
+                [
+                    128,
+                    57
                 ]
             ],
             "label": "M",
             "label_offset": [
-                -22.5,
+                -32.5,
                 -0.3999999999999986
             ],
             "label_anchor": 0,
             "label_pos": [
-                124.5,
-                39.6
+                152.5,
+                56.6
             ]
         },
         "trans_28": {
@@ -2059,8 +2224,12 @@ svg.addEventListener('wheel', event => {
                     78
                 ],
                 [
+                    66,
+                    83
+                ],
+                [
                     80,
-                    78
+                    83
                 ]
             ],
             "label": "N",
@@ -2087,8 +2256,12 @@ svg.addEventListener('wheel', event => {
                     81
                 ],
                 [
+                    39,
+                    86
+                ],
+                [
                     80,
-                    81
+                    86
                 ]
             ],
             "label": "N",
@@ -2096,10 +2269,10 @@ svg.addEventListener('wheel', event => {
                 9,
                 -0.4000000000000057
             ],
-            "label_anchor": 1,
+            "label_anchor": 2,
             "label_pos": [
                 48,
-                80.6
+                85.6
             ]
         },
         "trans_30": {
@@ -2108,7 +2281,7 @@ svg.addEventListener('wheel', event => {
             "vertices": [
                 [
                     83,
-                    76
+                    81
                 ],
                 [
                     83,
@@ -2126,7 +2299,7 @@ svg.addEventListener('wheel', event => {
             "label": "A",
             "label_offset": [
                 0.5,
-                -4.300000000000011
+                -9.300000000000011
             ],
             "label_anchor": 0,
             "label_pos": [
@@ -2140,7 +2313,7 @@ svg.addEventListener('wheel', event => {
             "vertices": [
                 [
                     87,
-                    76
+                    81
                 ],
                 [
                     87,
@@ -2158,12 +2331,140 @@ svg.addEventListener('wheel', event => {
             "label": "[s6_guard()]",
             "label_offset": [
                 0.5,
-                -4.300000000000011
+                -9.300000000000011
             ],
             "label_anchor": 0,
             "label_pos": [
                 87.5,
                 71.69999999999999
+            ]
+        },
+        "trans_32": {
+            "start": "conn_64",
+            "end": "conn_65",
+            "vertices": [
+                [
+                    148,
+                    35
+                ],
+                [
+                    151,
+                    35
+                ],
+                [
+                    151,
+                    35
+                ],
+                [
+                    153,
+                    35
+                ]
+            ],
+            "label": "",
+            "label_offset": [
+                3,
+                -0.3999999999999986
+            ],
+            "label_anchor": 0,
+            "label_pos": [
+                151,
+                34.6
+            ]
+        },
+        "trans_33": {
+            "start": "conn_66",
+            "end": "conn_67",
+            "vertices": [
+                [
+                    156,
+                    37
+                ],
+                [
+                    156,
+                    40
+                ],
+                [
+                    156,
+                    40
+                ],
+                [
+                    156,
+                    42
+                ]
+            ],
+            "label": "J",
+            "label_offset": [
+                0.5,
+                -0.29999999999999716
+            ],
+            "label_anchor": 2,
+            "label_pos": [
+                156.5,
+                39.7
+            ]
+        },
+        "trans_34": {
+            "start": "conn_68",
+            "end": "conn_69",
+            "vertices": [
+                [
+                    128,
+                    48
+                ],
+                [
+                    134,
+                    48
+                ],
+                [
+                    134,
+                    48
+                ],
+                [
+                    146,
+                    48
+                ]
+            ],
+            "label": "F",
+            "label_offset": [
+                6.5,
+                -0.3999999999999986
+            ],
+            "label_anchor": 0,
+            "label_pos": [
+                134.5,
+                47.6
+            ]
+        },
+        "trans_35": {
+            "start": "conn_70",
+            "end": "conn_71",
+            "vertices": [
+                [
+                    160,
+                    42
+                ],
+                [
+                    160,
+                    40
+                ],
+                [
+                    160,
+                    40
+                ],
+                [
+                    160,
+                    37
+                ]
+            ],
+            "label": "[not s72_guard()]/ s72_guard_func()",
+            "label_offset": [
+                0.5,
+                -2.299999999999997
+            ],
+            "label_anchor": 0,
+            "label_pos": [
+                160.5,
+                39.7
             ]
         }
     },
@@ -2188,14 +2489,15 @@ svg.addEventListener('wheel', event => {
         "s211_id()": "",
         "J": "",
         "s5_c_cfunc2()": "",
-        "A": ""
+        "A": "",
+        "crf_hsm_recall": ""
     },
     "view": {
         "translate": [
-            -29,
-            -28
+            -90.68506172547754,
+            92.23012475905806
         ],
-        "scale": 10.5
+        "scale": 9.223755143789786
     }
 }
         </pre>

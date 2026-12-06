@@ -1,13 +1,13 @@
 # Anatomy of a state machine
 
-In this chapter, we’ll go through every state machine feature supported by the zhsm editor to give you a full overview of what’s possible. We’ll use the state machine designed for testing the C code generation of the [chsm](https://github.com/jszeman/chsm) project, as it’s the most complex example we have.
+In this chapter, we’ll go through every state machine feature supported by the zhsm editor to give you a full overview of what’s possible. We’ll use the state machine designed for testing the C code generation of the [zhsm](https://github.com/jszeman/zhsm) project, as it’s the most complex example we have.
 
 If any concepts on this page seem unfamiliar, check out this Wikipedia article: [UML state machine](https://en.wikipedia.org/wiki/UML_state_machine)
 
 For a deeper dive into state machines, I recommend reading Miro Samek's book on the topic: [Practical UML Statecharts in C/C++, 2nd Ed](https://www.state-machine.com/psicc2)
 
 [Test machine html](chsm_test_machine4.html) (open it in a browser, or in zhsm with the Open button)
-![Test machine PNG](pic/chsm.png)
+![Test machine PNG](pic/gui.png)
 
 ## Supported features
 
